@@ -1,0 +1,419 @@
+.main {
+  min-height: 100vh;
+  background-color: var(--bg-base);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.container {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.logoHeader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.logoText {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: var(--color-primary);
+}
+
+/* Progress Step Tracker */
+.progressTracker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0 10px;
+  margin-bottom: 8px;
+}
+
+.stepIndicator {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  flex-grow: 1;
+}
+
+.stepIndicator:not(:last-child) {
+  /* Allow the line to stretch to the next step */
+}
+
+.stepDot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid var(--border-subtle);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  z-index: 10;
+  transition: all 0.3s ease;
+}
+
+.stepDotActive {
+  border-color: var(--color-primary-light);
+  background: white;
+  color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15);
+}
+
+.stepDotCompleted {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+}
+
+.stepLabel {
+  font-size: 0.725rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  text-align: center;
+}
+
+.stepLine {
+  position: absolute;
+  top: 18px;
+  left: calc(50% + 18px);
+  width: calc(100% - 36px);
+  height: 2px;
+  background-color: var(--border-subtle);
+  z-index: 1;
+}
+
+.stepLineCompleted {
+  background-color: var(--color-primary);
+}
+
+/* Card details */
+.card {
+  background: white !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--shadow-md) !important;
+  border-radius: 16px !important;
+  padding: 40px !important;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.stepContent {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stepTitle {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stepDesc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-top: -12px;
+}
+
+/* Photo & Logo upload styling */
+.photoUploadContainer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+  border: 1px dashed var(--border-subtle);
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--bg-base);
+}
+
+.avatarPreview, .logoPreview {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: white;
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  shrink-0: true;
+}
+
+.logoPreview {
+  border-radius: 8px;
+}
+
+.avatarImg, .logoImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.uploadBtn {
+  background: white;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s;
+}
+
+.uploadBtn:hover {
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.removeBtn {
+  background: transparent;
+  border: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-danger);
+  cursor: pointer;
+}
+
+.removeBtn:hover {
+  text-decoration: underline;
+}
+
+/* Size grid */
+.sizeGrid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 16px;
+}
+
+.unitSelector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.unitLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.toggleGroup {
+  display: flex;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+  height: 48px; /* Matches default Input height */
+}
+
+.toggleBtn {
+  flex: 1;
+  background: white;
+  border: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.toggleBtnActive {
+  background-color: var(--color-primary-light);
+  color: white;
+}
+
+/* Dropdown selection */
+.selectGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.selectInput {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  outline: none;
+  cursor: pointer;
+  width: 100%;
+}
+
+.selectInput:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+}
+
+/* GPS Coordinates detection */
+.gpsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gpsRow {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.gpsInput {
+  flex-grow: 1;
+}
+
+.gpsDetectBtn {
+  background-color: white;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s;
+  height: 48px; /* Alignment with input */
+  shrink-0: true;
+}
+
+.gpsDetectBtn:hover {
+  border-color: var(--color-primary-light);
+  color: var(--color-primary);
+  background-color: #f0fdf4;
+}
+
+.gpsSubtext {
+  font-size: 0.725rem;
+  color: var(--text-muted);
+}
+
+/* Step 5 Summary */
+.summaryTable {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-base);
+}
+
+.summaryRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.summaryRow:last-child {
+  border-bottom: none;
+}
+
+.summaryRow span {
+  color: var(--text-secondary);
+}
+
+.summaryRow strong {
+  color: var(--text-primary);
+}
+
+.completionAlert {
+  display: flex;
+  gap: 12px;
+  background: #f0fdf4;
+  border: 1px solid #dcfce7;
+  color: var(--color-primary);
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 0.825rem;
+  font-weight: 500;
+  line-height: 1.4;
+  align-items: center;
+}
+
+/* Nav Actions buttons footer */
+.navActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 24px;
+  margin-top: 8px;
+}
+
+.backBtn {
+  padding: 10px 18px !important;
+}
+
+.nextBtn, .finishBtn {
+  padding: 10px 22px !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+  .card {
+    padding: 24px 16px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .main {
+    padding: 0;
+    align-items: flex-start;
+  }
+  .container {
+    gap: 16px;
+  }
+  .progressTracker {
+    padding: 16px 8px 0 8px;
+  }
+  .stepLabel {
+    display: none; /* Hide tracker labels on small screens */
+  }
+  .stepLine {
+    left: calc(50% + 18px);
+    width: calc(100% - 36px);
+  }
+  .sizeGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .gpsRow {
+    flex-direction: column;
+    width: 100%;
+  }
+  .gpsDetectBtn {
+    width: 100%;
+    justify-content: center;
+  }
+}

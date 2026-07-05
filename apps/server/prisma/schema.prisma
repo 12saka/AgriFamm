@@ -1,0 +1,274 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  WORKER
+  SUPER_ADMIN
+  FARM_OWNER
+  FARM_MANAGER
+  VETERINARIAN
+  AGRONOMIST
+  ACCOUNTANT
+  STORE_KEEPER
+  FIELD_SUPERVISOR
+  FIELD_WORKER
+  LIVESTOCK_ATTENDANT
+  VIEWER
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  password      String
+  name          String
+  role          Role           @default(WORKER)
+  farms         Farm[]
+  workforceLink Workforce[]
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Farm {
+  id          String      @id @default(uuid())
+  name        String
+  location    String
+  size        Float // in hectares
+  description String?
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fields      Field[]
+  livestock   Livestock[]
+  storage     Storage[]
+  inventory   Inventory[]
+  finance     Finance[]
+  equipment   Equipment[]
+  workforce   Workforce[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+enum FieldStatus {
+  ACTIVE
+  FALLOW
+  PREPARING
+}
+
+model Field {
+  id        String      @id @default(uuid())
+  name      String
+  farmId    String
+  farm      Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  size      Float // in hectares
+  cropType  String?
+  status    FieldStatus @default(ACTIVE)
+  crops     Crop[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+enum CropStatus {
+  PLANTED
+  GROWING
+  HARVESTED
+  FAILED
+  LAND_PREPARATION
+  PLANTING
+  EMERGENCE
+  VEGETATIVE
+  FLOWERING
+  FRUITING
+  MATURITY
+  POST_HARVEST
+}
+
+model Crop {
+  id            String     @id @default(uuid())
+  name          String
+  variety       String?
+  fieldId       String
+  field         Field      @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  status        CropStatus @default(PLANTED)
+  plantedAt     DateTime   @default(now())
+  harvestedAt   DateTime?
+  expectedYield Float? // in kilograms
+  actualYield   Float? // in kilograms
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum AnimalStatus {
+  HEALTHY
+  SICK
+  SOLD
+  DECEASED
+}
+
+model Livestock {
+  id        String       @id @default(uuid())
+  tagId     String       @unique
+  type      String // e.g. Cattle, Sheep, Poultry
+  breed     String?
+  status    AnimalStatus @default(HEALTHY)
+  farmId    String
+  farm      Farm         @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  birthDate DateTime
+  weight    Float? // in kg
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+enum StorageType {
+  SILO
+  COLD_STORAGE
+  WAREHOUSE
+  BARN
+}
+
+model Storage {
+  id           String      @id @default(uuid())
+  name         String
+  type         StorageType
+  capacity     Float
+  capacityUnit String // e.g. kg, liters, tons
+  farmId       String
+  farm         Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  inventory    Inventory[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+enum InventoryCategory {
+  SEED
+  FERTILIZER
+  PESTICIDE
+  FEED
+  FUEL
+  HARVESTED_CROP
+  OTHER
+  SEEDS
+  FERTILIZERS
+  PESTICIDES
+  HERBICIDES
+  FUNGICIDES
+  ANIMAL_FEED
+  MEDICATIONS
+  TOOLS
+  PACKAGING
+  SPARE_PARTS
+}
+
+model Inventory {
+  id        String            @id @default(uuid())
+  name      String
+  category  InventoryCategory
+  quantity  Float
+  unit      String // e.g. bags, liters, kg
+  storageId String?
+  storage   Storage?          @relation(fields: [storageId], references: [id], onDelete: SetNull)
+  farmId    String
+  farm      Farm              @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum FinanceCategory {
+  CROP_SALES
+  LIVESTOCK_SALES
+  EQUIPMENT_PURCHASE
+  LABOR_COSTS
+  SUPPLIES
+  UTILITIES
+  OTHER
+}
+
+model Finance {
+  id          String          @id @default(uuid())
+  type        TransactionType
+  category    FinanceCategory
+  amount      Float
+  date        DateTime
+  description String?
+  farmId      String
+  farm        Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  IN_USE
+  MAINTENANCE
+  BROKEN
+}
+
+model Equipment {
+  id              String          @id @default(uuid())
+  name            String
+  type            String // e.g., Tractor, Harvester
+  status          EquipmentStatus @default(AVAILABLE)
+  farmId          String
+  farm            Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  lastServiceDate DateTime?
+  nextServiceDate DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+}
+
+enum WorkforceRole {
+  FARM_HAND
+  TRACTOR_DRIVER
+  AGRONOMIST
+  VETERINARIAN
+  SUPERVISOR
+}
+
+enum WorkforceStatus {
+  ACTIVE
+  ON_LEAVE
+  INACTIVE
+}
+
+model Workforce {
+  id        String          @id @default(uuid())
+  userId    String?
+  user      User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  role      WorkforceRole
+  status    WorkforceStatus @default(ACTIVE)
+  phone     String?
+  farmId    String
+  farm      Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ALERT
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  title     String
+  message   String
+  type      NotificationType @default(INFO)
+  read      Boolean          @default(false)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+}

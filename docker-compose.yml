@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: farmerp-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: farmerp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: farmerp_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: farmerp-pgadmin
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@farmerp.com
+      PGADMIN_DEFAULT_PASSWORD: admin_password
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:

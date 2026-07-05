@@ -1,0 +1,175 @@
+.sidebar {
+  width: 260px;
+  background-color: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  padding: 24px 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 32px;
+}
+
+.logoSymbol {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  color: white;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-family: var(--font-display);
+}
+
+.logoText {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.logoText span {
+  color: var(--color-primary-light);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.95rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid transparent;
+}
+
+.navItem svg {
+  color: var(--text-muted);
+  width: 18px;
+  height: 18px;
+  transition: color 0.2s;
+}
+
+.navItem:hover {
+  background-color: var(--bg-active);
+  color: var(--color-primary);
+}
+
+.navItem:hover svg {
+  color: var(--color-primary-light);
+}
+
+.active {
+  background-color: hsla(142, 70%, 40%, 0.08) !important;
+  border-color: hsla(142, 70%, 45%, 0.15) !important;
+  color: var(--color-primary) !important;
+  font-weight: 600;
+}
+
+.active svg {
+  color: var(--color-primary-light) !important;
+}
+
+.profileCard {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.avatar {
+  background-color: var(--bg-active);
+  color: var(--color-primary-light);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+}
+
+.userInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.userName {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.userRole {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: capitalize;
+}
+
+.logoutBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logoutBtn:hover {
+  background-color: hsla(350, 80%, 50%, 0.15);
+  color: var(--color-danger);
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 72px;
+    padding: 24px 8px;
+  }
+  .logoText, .userName, .userRole, .navItem span {
+    display: none;
+  }
+  .brand {
+    justify-content: center;
+    margin-bottom: 24px;
+    padding: 0;
+  }
+  .profileCard {
+    justify-content: center;
+    padding-top: 12px;
+  }
+  .userInfo {
+    display: none;
+  }
+}

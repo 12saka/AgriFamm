@@ -1,0 +1,42 @@
+# dependency folders
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# build and cache outputs
+.next/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# testing and coverage
+coverage/
+.nyc_output
+
+# environment and secrets configuration
+.env
+.env.*
+!.env.example
+
+# logs and debug files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# system and OS files
+.DS_Store
+Thumbs.db
+*.pem
+
+# deployment platforms
+.vercel
