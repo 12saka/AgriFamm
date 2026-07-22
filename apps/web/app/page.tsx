@@ -9,6 +9,9 @@ import {
   Lock, Plus, Menu, X, Star, Shield, DollarSign, Award, ChevronRight
 } from 'lucide-react';
 import styles from './landing.module.css';
+import ScrollProgressBar from '../components/layout/ScrollProgressBar';
+import { useScrollAnimation } from '../hooks/useScrollAnimation';
+
 
 // Type declarations for lists
 interface FeatureItem {
@@ -336,6 +339,7 @@ export default function LandingPage() {
 
   return (
     <div className={styles.container}>
+      <ScrollProgressBar />
       {/* 1. FIXED HEADER NAVBAR */}
       <header className={`${styles.navbar} ${scrolled ? styles.navbarScrolled : ''}`}>
         <div className={styles.navContent}>

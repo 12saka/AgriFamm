@@ -510,41 +510,94 @@ export default function LivestockPage() {
               {/* TAB 2: PEDIGREE */}
               {activeTab === 'pedigree' && (
                 <Card className={styles.contentCard}>
-                  <h3 className={styles.cardHeaderTitle}>Ancestry & Family Tree Map</h3>
-                  <p className={styles.cardSubText}>Purity Index: <strong>98.4% Studbook Registered</strong>. EBV score: <strong>1.45 (Optimal Growth)</strong>.</p>
+                  <h3 className={styles.cardHeaderTitle}>Ancestry & Interactive Family Tree</h3>
+                  <p className={styles.cardSubText}>Purity Index: <strong>98.4% Studbook Registered</strong>. EBV score: <strong>1.45 (Optimal Growth)</strong>. Hover nodes for details.</p>
                   
-                  {/* Family Tree Graphic Mock */}
-                  <div className={styles.pedigreeTree}>
-                    <div className={styles.treeNode} style={{ gridArea: 'self' }}>
-                      <span className={styles.nodeLabel}>Subject</span>
-                      <strong>{selectedAnimal?.id}</strong>
-                    </div>
+                  {/* Interactive SVG Family Tree */}
+                  <div style={{ overflowX: 'auto', padding: '8px 0' }}>
+                    <svg viewBox="0 0 700 320" style={{ width: '100%', minWidth: '500px', height: 'auto' }}>
+                      {/* Connection Lines */}
+                      {/* Subject → Sire */}
+                      <line x1="350" y1="70" x2="200" y2="140" stroke="#d1d5db" strokeWidth="2" />
+                      {/* Subject → Dam */}
+                      <line x1="350" y1="70" x2="500" y2="140" stroke="#d1d5db" strokeWidth="2" />
+                      {/* Sire → GrandSire1 */}
+                      <line x1="200" y1="175" x2="110" y2="240" stroke="#e5e7eb" strokeWidth="1.5" />
+                      {/* Sire → GrandDam1 */}
+                      <line x1="200" y1="175" x2="280" y2="240" stroke="#e5e7eb" strokeWidth="1.5" />
+                      {/* Dam → GrandSire2 */}
+                      <line x1="500" y1="175" x2="420" y2="240" stroke="#e5e7eb" strokeWidth="1.5" />
+                      {/* Dam → GrandDam2 */}
+                      <line x1="500" y1="175" x2="590" y2="240" stroke="#e5e7eb" strokeWidth="1.5" />
 
-                    <div className={styles.treeNode} style={{ gridArea: 'sire' }}>
-                      <span className={styles.nodeLabel}>Sire (Father)</span>
-                      <strong>SR-Jersey-44</strong>
-                    </div>
-                    <div className={styles.treeNode} style={{ gridArea: 'dam' }}>
-                      <span className={styles.nodeLabel}>Dam (Mother)</span>
-                      <strong>DM-Jersey-12</strong>
-                    </div>
+                      {/* Subject Node (Generation 0) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="295" y="22" width="110" height="55" rx="12" fill="var(--color-primary)" stroke="var(--color-primary-dark)" strokeWidth="2" />
+                        <text x="350" y="44" textAnchor="middle" fill="white" fontSize="10" fontWeight="700">SUBJECT</text>
+                        <text x="350" y="58" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="9">{selectedAnimal?.id}</text>
+                        <text x="350" y="70" textAnchor="middle" fill="rgba(255,255,255,0.7)" fontSize="7">{selectedAnimal?.breedName} • {selectedAnimal?.sex === 'Female' ? '♀' : '♂'}</text>
+                        <title>Subject: {selectedAnimal?.id} | Breed: {selectedAnimal?.breedName} | Weight: {selectedAnimal?.weight}kg | BCS: {selectedAnimal?.bcs}/5</title>
+                      </g>
 
-                    <div className={styles.treeNode} style={{ gridArea: 'gs1' }}>
-                      <span className={styles.nodeLabel}>Grandsire</span>
-                      <strong>GS-Oak-09</strong>
-                    </div>
-                    <div className={styles.treeNode} style={{ gridArea: 'gd1' }}>
-                      <span className={styles.nodeLabel}>Granddam</span>
-                      <strong>GD-Oak-04</strong>
-                    </div>
-                    <div className={styles.treeNode} style={{ gridArea: 'gs2' }}>
-                      <span className={styles.nodeLabel}>Grandsire</span>
-                      <strong>GS-Meadow-7</strong>
-                    </div>
-                    <div className={styles.treeNode} style={{ gridArea: 'gd2' }}>
-                      <span className={styles.nodeLabel}>Granddam</span>
-                      <strong>GD-Meadow-3</strong>
-                    </div>
+                      {/* Sire Node (Generation 1) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="145" y="130" width="110" height="50" rx="10" fill="white" stroke="var(--color-info)" strokeWidth="1.5" />
+                        <circle cx="165" cy="155" r="10" fill="rgba(56, 189, 248, 0.1)" stroke="var(--color-info)" strokeWidth="1" />
+                        <text x="165" y="158" textAnchor="middle" fill="var(--color-info)" fontSize="9" fontWeight="600">♂</text>
+                        <text x="215" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="600">SR-Jersey-44</text>
+                        <text x="215" y="163" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Sire (Father)</text>
+                        <text x="215" y="175" textAnchor="middle" fill="var(--color-primary)" fontSize="7">Purity: 99.1%</text>
+                        <title>Sire: SR-Jersey-44 | Age: 6 yrs | Weight: 820kg | Breed Purity: 99.1% | Vaccinated: ✓</title>
+                      </g>
+
+                      {/* Dam Node (Generation 1) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="445" y="130" width="110" height="50" rx="10" fill="white" stroke="#f472b6" strokeWidth="1.5" />
+                        <circle cx="465" cy="155" r="10" fill="rgba(244, 114, 182, 0.1)" stroke="#f472b6" strokeWidth="1" />
+                        <text x="465" y="158" textAnchor="middle" fill="#f472b6" fontSize="9" fontWeight="600">♀</text>
+                        <text x="515" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="600">DM-Jersey-12</text>
+                        <text x="515" y="163" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Dam (Mother)</text>
+                        <text x="515" y="175" textAnchor="middle" fill="var(--color-primary)" fontSize="7">Purity: 97.8%</text>
+                        <title>Dam: DM-Jersey-12 | Age: 5 yrs | Weight: 540kg | Breed Purity: 97.8% | Lactations: 3</title>
+                      </g>
+
+                      {/* GrandSire 1 (Generation 2) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="55" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
+                        <text x="110" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GS-Oak-09</text>
+                        <text x="110" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Paternal Grandsire</text>
+                        <title>GS-Oak-09 | Age: 11 yrs | Champion Bull 2019 | EBV: 1.62</title>
+                      </g>
+
+                      {/* GrandDam 1 (Generation 2) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="225" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
+                        <text x="280" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GD-Oak-04</text>
+                        <text x="280" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Paternal Granddam</text>
+                        <title>GD-Oak-04 | Age: 10 yrs | Lactations: 7 | Calving Ease: Excellent</title>
+                      </g>
+
+                      {/* GrandSire 2 (Generation 2) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="365" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
+                        <text x="420" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GS-Meadow-7</text>
+                        <text x="420" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Maternal Grandsire</text>
+                        <title>GS-Meadow-7 | Age: 9 yrs | Breed Purity: 98.9% | AI Sire</title>
+                      </g>
+
+                      {/* GrandDam 2 (Generation 2) */}
+                      <g className={styles.pedigreeNodeGroup}>
+                        <rect x="535" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
+                        <text x="590" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GD-Meadow-3</text>
+                        <text x="590" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Maternal Granddam</text>
+                        <title>GD-Meadow-3 | Age: 8 yrs | Lactations: 5 | Production: High</title>
+                      </g>
+
+                      {/* Generation Labels */}
+                      <text x="10" y="50" fontSize="8" fill="var(--text-muted)" fontWeight="600">Gen 0</text>
+                      <text x="10" y="155" fontSize="8" fill="var(--text-muted)" fontWeight="600">Gen 1</text>
+                      <text x="10" y="255" fontSize="8" fill="var(--text-muted)" fontWeight="600">Gen 2</text>
+                    </svg>
                   </div>
                 </Card>
               )}

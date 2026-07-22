@@ -384,19 +384,87 @@ export default function CropsPage() {
           {/* Jumbotron Card */}
           <div className={styles.jumbotronCard}>
             <div className={styles.jumboMapBox}>
-              {/* Precision Boundary Map Mock (SVG) */}
-              <svg className={styles.gpsMap} viewBox="0 0 100 100">
-                <polygon points="15,20 85,15 90,75 25,85" className={styles.mapBoundary} />
-                <polygon points="20,25 50,22 45,78 28,81" className={styles.mapZoneA} />
-                <polygon points="50,22 80,18 85,73 45,78" className={styles.mapZoneB} />
-                <circle cx="45" cy="50" r="2" fill="var(--color-danger)" />
-                <text x="42" y="45" fontSize="3" fill="var(--color-danger)" fontWeight="bold">Scouting Alert</text>
+              {/* Interactive Precision GIS Boundary Map */}
+              <svg className={styles.gpsMap} viewBox="0 0 200 140">
+                {/* Background grid lines */}
+                {[20, 40, 60, 80, 100, 120, 140, 160, 180].map(x => (
+                  <line key={`gx-${x}`} x1={x} y1="5" x2={x} y2="135" stroke="#e5e7eb" strokeWidth="0.3" />
+                ))}
+                {[20, 40, 60, 80, 100, 120].map(y => (
+                  <line key={`gy-${y}`} x1="10" y1={y} x2="195" y2={y} stroke="#e5e7eb" strokeWidth="0.3" />
+                ))}
+                
+                {/* Outer Field Boundary */}
+                <polygon 
+                  points="20,15 180,10 190,120 30,130" 
+                  fill="none" 
+                  stroke="var(--color-primary-light)" 
+                  strokeWidth="1.5" 
+                  strokeDasharray="4 2"
+                  opacity="0.6"
+                />
+                
+                {/* Zone A - High Vigor (Green NDVI) */}
+                <polygon 
+                  points="25,20 90,17 85,95 32,105" 
+                  className={`${styles.mapZoneA} ${styles.mapZoneInteractive}`}
+                  onClick={() => setActiveTab('details')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <title>Zone A — High Vigor (NDVI: 0.82) | Soil Moisture: 42% | NPK: 140-45-80</title>
+                </polygon>
+                <text x="48" y="55" fontSize="5" fill="var(--color-primary)" fontWeight="600" style={{ pointerEvents: 'none' }}>Zone A</text>
+                <text x="42" y="62" fontSize="3.5" fill="var(--text-muted)" style={{ pointerEvents: 'none' }}>NDVI: 0.82</text>
+                <text x="42" y="68" fontSize="3" fill="var(--color-primary)" style={{ pointerEvents: 'none' }}>Moisture: 42%</text>
+
+                {/* Zone B - Moderate Stress (Amber) */}
+                <polygon 
+                  points="90,17 145,14 150,90 85,95" 
+                  className={`${styles.mapZoneB} ${styles.mapZoneInteractive}`}
+                  onClick={() => setActiveTab('soil')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <title>Zone B — Moderate Stress (NDVI: 0.54) | Soil Moisture: 24% | NPK: 80-25-55</title>
+                </polygon>
+                <text x="108" y="48" fontSize="5" fill="#b45309" fontWeight="600" style={{ pointerEvents: 'none' }}>Zone B</text>
+                <text x="102" y="55" fontSize="3.5" fill="var(--text-muted)" style={{ pointerEvents: 'none' }}>NDVI: 0.54</text>
+                <text x="102" y="61" fontSize="3" fill="#b45309" style={{ pointerEvents: 'none' }}>Moisture: 24%</text>
+
+                {/* Zone C - Low Vigor / Drainage (Red tint) */}
+                <polygon 
+                  points="145,14 180,12 185,115 150,90" 
+                  className={`${styles.mapZoneC} ${styles.mapZoneInteractive}`}
+                  onClick={() => setActiveTab('scouting')}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <title>Zone C — Low Vigor (NDVI: 0.31) | Soil Moisture: 14% | Pest: Cutworm Alert</title>
+                </polygon>
+                <text x="155" y="50" fontSize="5" fill="var(--color-danger)" fontWeight="600" style={{ pointerEvents: 'none' }}>Zone C</text>
+                <text x="151" y="57" fontSize="3.5" fill="var(--text-muted)" style={{ pointerEvents: 'none' }}>NDVI: 0.31</text>
+                <text x="151" y="63" fontSize="3" fill="var(--color-danger)" style={{ pointerEvents: 'none' }}>⚠ Pest Alert</text>
+                
+                {/* Scouting alert marker */}
+                <circle cx="162" cy="75" r="3" fill="var(--color-danger)" opacity="0.7">
+                  <animate attributeName="r" values="3;5;3" dur="2s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.7;0.3;0.7" dur="2s" repeatCount="indefinite" />
+                </circle>
+
+                {/* Irrigation node markers */}
+                <circle cx="55" cy="80" r="2" fill="var(--color-info)" opacity="0.6" />
+                <text x="59" y="82" fontSize="2.8" fill="var(--color-info)" style={{ pointerEvents: 'none' }}>💧 Pivot</text>
+                
+                {/* GPS Coordinates label */}
+                <text x="12" y="138" fontSize="3" fill="var(--text-muted)">36.3218° E, 0.2894° S  |  Datum: WGS-84</text>
               </svg>
               <div className={styles.mapLegend}>
-                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(34, 197, 94, 0.2)' }} />
+                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(34, 197, 94, 0.25)' }} />
                 <span>Zone A (High Vigor)</span>
-                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(234, 179, 8, 0.2)' }} />
-                <span>Zone B (Dry Soil)</span>
+                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(234, 179, 8, 0.25)' }} />
+                <span>Zone B (Stressed)</span>
+                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(239, 68, 68, 0.15)' }} />
+                <span>Zone C (Low / Pest)</span>
+                <span className={styles.legendColor} style={{ backgroundColor: 'rgba(56, 189, 248, 0.3)' }} />
+                <span>Irrigation Node</span>
               </div>
             </div>
 

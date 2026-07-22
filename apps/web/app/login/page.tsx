@@ -179,7 +179,7 @@ export default function LoginPage() {
                 />
                 <span>Remember me</span>
               </label>
-              <Link href="/login" className={styles.forgotLink}>
+              <Link href="/forgot-password" className={styles.forgotLink}>
                 Forgot Password?
               </Link>
             </div>

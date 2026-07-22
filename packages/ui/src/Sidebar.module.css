@@ -50,7 +50,24 @@
   gap: 8px;
   flex: 1;
   overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
+
+.nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nav::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 2px;
+}
+
+.nav:hover::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+}
+
 
 .navItem {
   display: flex;

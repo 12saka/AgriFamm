@@ -67,7 +67,7 @@ async function main() {
     },
   });
 
-  const field3 = await prisma.field.create({
+  await prisma.field.create({
     data: {
       name: 'East Pasture',
       size: 45.5,
@@ -150,7 +150,7 @@ async function main() {
     },
   });
 
-  const coldRoom = await prisma.storage.create({
+  await prisma.storage.create({
     data: {
       name: 'Cold Storage Room B',
       type: StorageType.COLD_STORAGE,

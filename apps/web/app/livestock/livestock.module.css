@@ -207,6 +207,8 @@
 
 .tableResponsive {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 .table {
@@ -217,6 +219,9 @@
 
 .table th {
   background-color: var(--bg-base);
+  position: sticky;
+  top: 0;
+  z-index: 10;
   padding: 14px 18px;
   font-size: 0.775rem;
   font-weight: 700;
@@ -225,6 +230,7 @@
   letter-spacing: 0.05em;
   border-bottom: 1px solid var(--border-subtle);
 }
+
 
 .table td {
   padding: 14px 18px;
@@ -572,6 +578,20 @@
   color: var(--text-muted);
   text-transform: uppercase;
   margin-bottom: 4px;
+}
+
+/* Interactive SVG Pedigree Node Hover */
+.pedigreeNodeGroup {
+  cursor: pointer;
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.pedigreeNodeGroup:hover {
+  filter: drop-shadow(0 4px 8px rgba(22, 163, 74, 0.15));
+}
+
+.pedigreeNodeGroup:hover rect {
+  stroke-width: 2.5;
 }
 
 /* Vet Log */

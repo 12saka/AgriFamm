@@ -1,0 +1,76 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sm {
+  --gauge-size: 48px;
+  --font-size: var(--text-xs);
+}
+
+.md {
+  --gauge-size: 72px;
+  --font-size: var(--text-sm);
+}
+
+.lg {
+  --gauge-size: 96px;
+  --font-size: var(--text-base);
+}
+
+.gaugeWrapper {
+  position: relative;
+  width: var(--gauge-size);
+  height: var(--gauge-size);
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.bgCircle {
+  fill: none;
+  stroke: var(--bg-surface);
+}
+
+.progressCircle {
+  fill: none;
+  transition: stroke-dashoffset var(--duration-slow, 0.5s) var(--ease-out-expo, ease-out);
+}
+
+.success {
+  stroke: var(--color-primary);
+}
+
+.warning {
+  stroke: var(--color-warning);
+}
+
+.danger {
+  stroke: var(--color-danger);
+}
+
+.centerContent {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.percentage {
+  font-family: var(--font-display, inherit);
+  font-size: var(--font-size);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.label {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+}

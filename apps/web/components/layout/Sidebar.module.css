@@ -1,5 +1,6 @@
 .sidebar {
   width: 260px;
+  flex-shrink: 0;
   background-color: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
   height: 100vh;
@@ -33,16 +34,27 @@
   font-family: var(--font-display);
 }
 
-.logoText {
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.01em;
+.logoTextGroup {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
 }
 
-.logoText span {
-  color: var(--color-primary-light);
+.logoText {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
 }
+
+.logoSubtext {
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 
 .nav {
   display: flex;
@@ -50,18 +62,35 @@
   gap: 8px;
   flex: 1;
   overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
+
+.nav::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nav::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 2px;
+}
+
+.nav:hover::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+}
+
 
 .navItem {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border-radius: 8px;
+  border-radius: 12px;
   color: var(--text-secondary);
   font-weight: 500;
-  font-size: 0.95rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 0.925rem;
+  transition: all var(--duration-fast) var(--ease-out-expo);
   border: 1px solid transparent;
 }
 
@@ -69,7 +98,7 @@
   color: var(--text-muted);
   width: 18px;
   height: 18px;
-  transition: color 0.2s;
+  transition: color var(--duration-fast) ease;
 }
 
 .navItem:hover {
@@ -78,18 +107,19 @@
 }
 
 .navItem:hover svg {
-  color: var(--color-primary-light);
+  color: var(--color-primary);
 }
 
 .active {
-  background-color: hsla(142, 70%, 40%, 0.08) !important;
-  border-color: hsla(142, 70%, 45%, 0.15) !important;
+  background-color: rgba(22, 163, 74, 0.08) !important;
+  border-color: rgba(22, 163, 74, 0.2) !important;
   color: var(--color-primary) !important;
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(22, 163, 74, 0.08);
 }
 
 .active svg {
-  color: var(--color-primary-light) !important;
+  color: var(--color-primary) !important;
 }
 
 .profileCard {

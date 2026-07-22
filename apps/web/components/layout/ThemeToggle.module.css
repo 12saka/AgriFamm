@@ -1,0 +1,48 @@
+.button {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  transition: all var(--duration-fast);
+  position: relative;
+  overflow: hidden;
+}
+
+.button:hover {
+  background-color: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.iconWrapper {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.5s var(--ease-out-expo), opacity 0.3s ease;
+}
+
+.sunIcon {
+  transform: rotate(0deg) scale(1);
+  opacity: 1;
+}
+
+.moonIcon {
+  transform: rotate(-90deg) scale(0);
+  opacity: 0;
+}
+
+[data-theme="dark"] .sunIcon {
+  transform: rotate(90deg) scale(0);
+  opacity: 0;
+}
+
+[data-theme="dark"] .moonIcon {
+  transform: rotate(0deg) scale(1);
+  opacity: 1;
+}
