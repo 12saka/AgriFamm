@@ -19,15 +19,15 @@ export interface TabWorkspaceProps {
 export function TabWorkspace({ tabs, defaultTab }: TabWorkspaceProps) {
   const [activeTab, setActiveTab] = useState(defaultTab || tabs[0]?.id);
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
-  const tabsRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const tabsRef = useRef<(any | null)[]>([]);
 
   useEffect(() => {
     const activeIndex = tabs.findIndex((t) => t.id === activeTab);
     const activeEl = tabsRef.current[activeIndex];
     if (activeEl) {
       setIndicatorStyle({
-        left: activeEl.offsetLeft,
-        width: activeEl.offsetWidth,
+        left: activeEl.offsetLeft || 0,
+        width: activeEl.offsetWidth || 0,
       });
     }
   }, [activeTab, tabs]);

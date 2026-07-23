@@ -17,9 +17,21 @@ const manrope = Manrope({
   weight: ['400', '500', '600', '700', '800'],
 });
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export const metadata = {
-  title: 'AgriFamm - Smart Farm Management System',
+  title: 'AgriSmart - Enterprise Farm Management System',
   description: 'Manage crops, livestock, warehouse storage, inventory, finances, employees, and analytics from a centralized intelligent dashboard.',
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

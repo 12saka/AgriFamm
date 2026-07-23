@@ -44,6 +44,16 @@ export default function CropsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState('All');
 
+  // URL Action Check
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('action') === 'add') {
+        setShowActionModal('add');
+      }
+    }
+  }, []);
+
   // Fields database
   const [fields, setFields] = useState<CropField[]>([
     {
@@ -816,6 +826,84 @@ export default function CropsPage() {
             <div className={styles.modalFooter}>
               <button onClick={() => setShowActionModal(null)} className={styles.cancelBtn}>Cancel</button>
               <button onClick={handleAddSoilTest} className={styles.confirmBtn} disabled={!soilPH}>Save Soil pH</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showActionModal === 'add' && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal} style={{ maxWidth: '680px' }}>
+            <div className={styles.modalHeader}>
+              <h3>Add New Crop Cycle</h3>
+              <button onClick={() => setShowActionModal(null)} className={styles.modalCloseBtn}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className={styles.modalBody} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <Input id="crop-field-name" label="Target Field Name" placeholder="e.g. North Field - Alpha" />
+              <Input id="crop-type" label="Crop Type" placeholder="e.g. Maize / Beans / Wheat" />
+              <Input id="crop-variety" label="Seed Variety & Hybrid" placeholder="e.g. Pioneer H-32 Hybrid" />
+              <Input id="crop-acreage" label="Cultivated Acreage (Acres)" type="number" placeholder="45" />
+              <Input id="crop-stage" label="Initial Growth Stage" placeholder="e.g. Vegetative / Seedling" />
+              <Input id="crop-plant-date" label="Planting / Sowing Date" type="date" />
+              <Input id="crop-harvest-date" label="Expected Harvest Date" type="date" />
+              <Input id="crop-yield" label="Yield Forecast (Metric Tons)" type="number" placeholder="180" />
+              <Input id="crop-ph" label="Target Soil pH" type="number" step="0.1" placeholder="6.5" />
+              <Input id="crop-revenue" label="Estimated Revenue ($)" type="number" placeholder="54000" />
+              
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>
+                  Crop Field Image / Photo Upload
+                </label>
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  style={{ width: '100%', padding: '8px', border: '1px solid var(--border-subtle)', borderRadius: '6px', background: 'var(--bg-base)', color: 'var(--text-primary)' }}
+                />
+              </div>
+            </div>
+            <div className={styles.modalFooter}>
+              <button onClick={() => setShowActionModal(null)} className={styles.cancelBtn}>Cancel</button>
+              <button onClick={() => {
+                const nameEl = document.getElementById('crop-field-name') as HTMLInputElement;
+                const typeEl = document.getElementById('crop-type') as HTMLInputElement;
+                const varietyEl = document.getElementById('crop-variety') as HTMLInputElement;
+                const acreageEl = document.getElementById('crop-acreage') as HTMLInputElement;
+                const harvestDateEl = document.getElementById('crop-harvest-date') as HTMLInputElement;
+                const yieldEl = document.getElementById('crop-yield') as HTMLInputElement;
+                const revEl = document.getElementById('crop-revenue') as HTMLInputElement;
+
+                const name = nameEl?.value || 'New Crop Plot';
+                const cropType = typeEl?.value || 'Maize';
+                const variety = varietyEl?.value || 'Hybrid Seed';
+                const acreage = parseFloat(acreageEl?.value) || 30;
+                const expectedHarvest = harvestDateEl?.value || '2026-09-01';
+                const yieldForecast = parseFloat(yieldEl?.value) || 120;
+                const revenue = parseFloat(revEl?.value) || 36000;
+
+                const newCrop: CropField = {
+                  id: `FLD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+                  name,
+                  cropType,
+                  variety,
+                  acreage,
+                  soilHealth: 'Optimal',
+                  ph: 6.5,
+                  growthStage: 'Vegetative',
+                  plantingDate: new Date().toISOString().split('T')[0],
+                  expectedHarvest,
+                  yieldForecast,
+                  soilNPK: { n: 110, p: 40, k: 85 },
+                  status: 'Growing',
+                  photo: 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&q=80&w=240',
+                  revenue
+                };
+
+                setFields([newCrop, ...fields]);
+                setShowActionModal(null);
+                alert(`Crop ${cropType} (${variety}) added successfully!`);
+              }} className={styles.confirmBtn}>Add Crop Cycle</button>
             </div>
           </div>
         </div>

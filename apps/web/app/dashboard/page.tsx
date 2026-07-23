@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { 
   Sprout, Beef, Warehouse, Users, TrendingUp, TrendingDown, 
   CloudSun, Calendar, Bell, Plus, ChevronRight, Activity, MapPin, 
@@ -11,6 +12,7 @@ import { KPICard, Card, StatusBadge, Button } from '@farmerp/ui';
 import styles from './dashboard.module.css';
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [farmerName, setFarmerName] = useState('Timothy');
   const [activeFarm, setActiveFarm] = useState('Malibu Farm');
   const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({
@@ -33,23 +35,23 @@ export default function DashboardPage() {
           <p className={styles.heroSubtext}>Here's what's happening on your farm today.</p>
 
           <div className={styles.heroChips}>
-            <div className={styles.chipItem}>
+            <div className={styles.chipItem} onClick={() => router.push('/farms')}>
               <MapPin className="w-4 h-4 text-emerald-400" />
               <span><strong>110 ha</strong> Total Land</span>
             </div>
-            <div className={styles.chipItem}>
+            <div className={styles.chipItem} onClick={() => router.push('/fields')}>
               <Warehouse className="w-4 h-4 text-emerald-400" />
               <span><strong>6</strong> Fields</span>
             </div>
-            <div className={styles.chipItem}>
+            <div className={styles.chipItem} onClick={() => router.push('/crops')}>
               <Sprout className="w-4 h-4 text-emerald-400" />
               <span><strong>3</strong> Crops</span>
             </div>
-            <div className={styles.chipItem}>
+            <div className={styles.chipItem} onClick={() => router.push('/livestock')}>
               <Beef className="w-4 h-4 text-emerald-400" />
               <span><strong>42</strong> Livestock</span>
             </div>
-            <div className={styles.chipItem}>
+            <div className={styles.chipItem} onClick={() => router.push('/workforce')}>
               <Users className="w-4 h-4 text-emerald-400" />
               <span><strong>8</strong> Workers</span>
             </div>
@@ -58,11 +60,11 @@ export default function DashboardPage() {
 
         <div className={styles.heroRight}>
           <div className={styles.heroActions}>
-            <button className={styles.customizeBtn}>
+            <button className={styles.customizeBtn} onClick={() => router.push('/settings')}>
               <Sliders className="w-4 h-4 mr-2" />
               <span>Customize</span>
             </button>
-            <button className={styles.quickActionBtn}>
+            <button className={styles.quickActionBtn} onClick={() => router.push('/tasks?action=add')}>
               <Plus className="w-4 h-4 mr-2" />
               <span>Quick Action</span>
             </button>
@@ -275,13 +277,13 @@ export default function DashboardPage() {
         <div className={styles.sectionCard}>
           <div className={styles.cardHeader}>
             <h3 className={styles.cardTitle}>Recent Activities</h3>
-            <button className={styles.viewLinkBtn}>View All</button>
+            <Link href="/reports" className={styles.viewLinkBtn}>View All</Link>
           </div>
 
           <div className={styles.activityFeed}>
             <div className={styles.activityItem}>
               <div className={`${styles.activityIconBox} ${styles.greenIconBg}`}>
-                <Beef className="w-4 h-4 text-emerald-600" />
+                <Beef size={18} className="text-current" />
               </div>
               <div className={styles.activityContent}>
                 <div className={styles.activityTitle}>New calf born: BRV-2024-0156</div>
@@ -291,7 +293,7 @@ export default function DashboardPage() {
 
             <div className={styles.activityItem}>
               <div className={`${styles.activityIconBox} ${styles.blueIconBg}`}>
-                <Sprout className="w-4 h-4 text-blue-600" />
+                <Sprout size={18} className="text-current" />
               </div>
               <div className={styles.activityContent}>
                 <div className={styles.activityTitle}>Irrigation completed in Maize Field A</div>
@@ -301,7 +303,7 @@ export default function DashboardPage() {
 
             <div className={styles.activityItem}>
               <div className={`${styles.activityIconBox} ${styles.purpleIconBg}`}>
-                <Activity className="w-4 h-4 text-purple-600" />
+                <Activity size={18} className="text-current" />
               </div>
               <div className={styles.activityContent}>
                 <div className={styles.activityTitle}>Veterinary check for 5 cattle</div>
@@ -311,7 +313,7 @@ export default function DashboardPage() {
 
             <div className={styles.activityItem}>
               <div className={`${styles.activityIconBox} ${styles.amberIconBg}`}>
-                <Warehouse className="w-4 h-4 text-amber-600" />
+                <Warehouse size={18} className="text-current" />
               </div>
               <div className={styles.activityContent}>
                 <div className={styles.activityTitle}>Fertilizer applied in Pasture Field</div>
@@ -321,10 +323,10 @@ export default function DashboardPage() {
 
             <div className={styles.activityItem}>
               <div className={`${styles.activityIconBox} ${styles.tealIconBg}`}>
-                <MapPin className="w-4 h-4 text-teal-600" />
+                <MapPin size={18} className="text-current" />
               </div>
               <div className={styles.activityContent}>
-                <div className={styles.activityTitle}>Inventory update: 25kg Maize Seeds</div>
+                <div className={styles.activityTitle}>Soil GPS telemetry updated</div>
                 <div className={styles.activityTime}>2 days ago</div>
               </div>
             </div>

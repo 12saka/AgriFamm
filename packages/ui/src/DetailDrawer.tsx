@@ -14,7 +14,7 @@ export interface DetailDrawerProps {
 
 export function DetailDrawer({ isOpen, onClose, title, children, footer }: DetailDrawerProps) {
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
+    const handleEscape = (e: any) => {
       if (e.key === 'Escape' && isOpen) onClose();
     };
     document.addEventListener('keydown', handleEscape);

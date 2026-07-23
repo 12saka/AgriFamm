@@ -48,6 +48,16 @@ export default function LivestockPage() {
   const [speciesFilter, setSpeciesFilter] = useState('All');
   const [healthFilter, setHealthFilter] = useState('All');
 
+  // URL Action Check
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('action') === 'add') {
+        setShowActionModal('add');
+      }
+    }
+  }, []);
+
   // Livestock database
   const [animals, setAnimals] = useState<Animal[]>([
     {
@@ -541,54 +551,54 @@ export default function LivestockPage() {
 
                       {/* Sire Node (Generation 1) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="145" y="130" width="110" height="50" rx="10" fill="white" stroke="var(--color-info)" strokeWidth="1.5" />
-                        <circle cx="165" cy="155" r="10" fill="rgba(56, 189, 248, 0.1)" stroke="var(--color-info)" strokeWidth="1" />
+                        <rect x="145" y="130" width="110" height="50" rx="10" fill="var(--bg-surface)" stroke="var(--color-info)" strokeWidth="1.5" />
+                        <circle cx="165" cy="155" r="10" fill="rgba(56, 189, 248, 0.15)" stroke="var(--color-info)" strokeWidth="1" />
                         <text x="165" y="158" textAnchor="middle" fill="var(--color-info)" fontSize="9" fontWeight="600">♂</text>
-                        <text x="215" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="600">SR-Jersey-44</text>
+                        <text x="215" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="700">SR-Jersey-44</text>
                         <text x="215" y="163" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Sire (Father)</text>
-                        <text x="215" y="175" textAnchor="middle" fill="var(--color-primary)" fontSize="7">Purity: 99.1%</text>
+                        <text x="215" y="175" textAnchor="middle" fill="var(--color-primary-light)" fontSize="7" fontWeight="600">Purity: 99.1%</text>
                         <title>Sire: SR-Jersey-44 | Age: 6 yrs | Weight: 820kg | Breed Purity: 99.1% | Vaccinated: ✓</title>
                       </g>
 
                       {/* Dam Node (Generation 1) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="445" y="130" width="110" height="50" rx="10" fill="white" stroke="#f472b6" strokeWidth="1.5" />
-                        <circle cx="465" cy="155" r="10" fill="rgba(244, 114, 182, 0.1)" stroke="#f472b6" strokeWidth="1" />
+                        <rect x="445" y="130" width="110" height="50" rx="10" fill="var(--bg-surface)" stroke="#f472b6" strokeWidth="1.5" />
+                        <circle cx="465" cy="155" r="10" fill="rgba(244, 114, 182, 0.15)" stroke="#f472b6" strokeWidth="1" />
                         <text x="465" y="158" textAnchor="middle" fill="#f472b6" fontSize="9" fontWeight="600">♀</text>
-                        <text x="515" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="600">DM-Jersey-12</text>
+                        <text x="515" y="150" textAnchor="middle" fill="var(--text-primary)" fontSize="9" fontWeight="700">DM-Jersey-12</text>
                         <text x="515" y="163" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Dam (Mother)</text>
-                        <text x="515" y="175" textAnchor="middle" fill="var(--color-primary)" fontSize="7">Purity: 97.8%</text>
+                        <text x="515" y="175" textAnchor="middle" fill="var(--color-primary-light)" fontSize="7" fontWeight="600">Purity: 97.8%</text>
                         <title>Dam: DM-Jersey-12 | Age: 5 yrs | Weight: 540kg | Breed Purity: 97.8% | Lactations: 3</title>
                       </g>
 
                       {/* GrandSire 1 (Generation 2) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="55" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
-                        <text x="110" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GS-Oak-09</text>
+                        <rect x="55" y="232" width="110" height="44" rx="8" fill="var(--bg-surface)" stroke="var(--border-subtle)" strokeWidth="1.5" />
+                        <text x="110" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="600">GS-Oak-09</text>
                         <text x="110" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Paternal Grandsire</text>
                         <title>GS-Oak-09 | Age: 11 yrs | Champion Bull 2019 | EBV: 1.62</title>
                       </g>
 
                       {/* GrandDam 1 (Generation 2) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="225" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
-                        <text x="280" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GD-Oak-04</text>
+                        <rect x="225" y="232" width="110" height="44" rx="8" fill="var(--bg-surface)" stroke="var(--border-subtle)" strokeWidth="1.5" />
+                        <text x="280" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="600">GD-Oak-04</text>
                         <text x="280" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Paternal Granddam</text>
                         <title>GD-Oak-04 | Age: 10 yrs | Lactations: 7 | Calving Ease: Excellent</title>
                       </g>
 
                       {/* GrandSire 2 (Generation 2) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="365" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
-                        <text x="420" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GS-Meadow-7</text>
+                        <rect x="365" y="232" width="110" height="44" rx="8" fill="var(--bg-surface)" stroke="var(--border-subtle)" strokeWidth="1.5" />
+                        <text x="420" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="600">GS-Meadow-7</text>
                         <text x="420" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Maternal Grandsire</text>
                         <title>GS-Meadow-7 | Age: 9 yrs | Breed Purity: 98.9% | AI Sire</title>
                       </g>
 
                       {/* GrandDam 2 (Generation 2) */}
                       <g className={styles.pedigreeNodeGroup}>
-                        <rect x="535" y="232" width="110" height="44" rx="8" fill="#f8fafc" stroke="#d1d5db" strokeWidth="1" />
-                        <text x="590" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="500">GD-Meadow-3</text>
+                        <rect x="535" y="232" width="110" height="44" rx="8" fill="var(--bg-surface)" stroke="var(--border-subtle)" strokeWidth="1.5" />
+                        <text x="590" y="252" textAnchor="middle" fill="var(--text-primary)" fontSize="8" fontWeight="600">GD-Meadow-3</text>
                         <text x="590" y="265" textAnchor="middle" fill="var(--text-muted)" fontSize="7">Maternal Granddam</text>
                         <title>GD-Meadow-3 | Age: 8 yrs | Lactations: 5 | Production: High</title>
                       </g>
@@ -829,6 +839,40 @@ export default function LivestockPage() {
       )}
 
       {/* QUICK ACTION MODALS (MOCKED UI OVERLAY) */}
+      {showActionModal === 'add' && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal} style={{ maxWidth: '640px' }}>
+            <div className={styles.modalHeader}>
+              <h3>Register New Animal</h3>
+              <button onClick={() => setShowActionModal(null)} className={styles.modalCloseBtn}>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className={styles.modalBody} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <Input label="Ear Tag / Animal ID" placeholder="e.g. CK-8950" />
+              <Input label="RFID E-Tag Serial" placeholder="e.g. RFID-984000382250" />
+              <Input label="Species / Category" placeholder="e.g. Cattle, Sheep, Goat" />
+              <Input label="Breed Name & Code" placeholder="e.g. Jersey Dairy Cow (JE)" />
+              <Input label="Sex / Gender" placeholder="Female / Male" />
+              <Input label="Date of Birth" type="date" />
+              <Input label="Initial Weight (kg)" type="number" placeholder="480" />
+              <Input label="Body Condition Score (1-5)" type="number" step="0.1" placeholder="3.5" />
+              <Input label="Barn & Pen Location" placeholder="e.g. Barn A - Pen 4" />
+              <Input label="Assigned Handler / Worker" placeholder="e.g. Timothy Kip" />
+              <Input label="Health Status" placeholder="Healthy / Observation" />
+              <Input label="Production Status" placeholder="Active / Dry / Gestation" />
+              <Input label="Sire (Father) Tag ID" placeholder="e.g. SIRE-JK-04" />
+              <Input label="Dam (Mother) Tag ID" placeholder="e.g. DAM-CK-41" />
+              <Input label="Estimated Market Value ($)" type="number" placeholder="1850" />
+            </div>
+            <div className={styles.modalFooter}>
+              <button onClick={() => setShowActionModal(null)} className={styles.cancelBtn}>Cancel</button>
+              <button onClick={() => { alert('New animal registered successfully with full pedigree & health records!'); setShowActionModal(null); }} className={styles.confirmBtn}>Register Animal</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showActionModal === 'weight' && (
         <div className={styles.modalOverlay}>
           <div className={styles.modal}>

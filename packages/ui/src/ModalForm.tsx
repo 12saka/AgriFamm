@@ -15,7 +15,7 @@ export interface ModalFormProps {
 
 export function ModalForm({ isOpen, onClose, title, onSubmit, submitLabel = 'Submit', children }: ModalFormProps) {
   useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
+    const handleEscape = (e: any) => {
       if (e.key === 'Escape' && isOpen) onClose();
     };
     document.addEventListener('keydown', handleEscape);

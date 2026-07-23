@@ -11,7 +11,12 @@ import {
   Download,
   Plus,
   Filter,
-  AlertTriangle
+  AlertTriangle,
+  Droplet,
+  Compass,
+  CheckCircle2,
+  Zap,
+  Activity
 } from 'lucide-react';
 import {
   KPICard,
@@ -29,30 +34,32 @@ const MOCK_FORECAST = Array.from({ length: 14 }).map((_, i) => {
   date.setDate(date.getDate() + i);
   return {
     id: `DAY-${i}`,
-    date: date.toLocaleDateString(),
+    date: date.toISOString().split('T')[0],
     day: date.toLocaleDateString('en-US', { weekday: 'short' }),
-    condition: i % 4 === 0 ? 'Rainy' : i % 3 === 0 ? 'Cloudy' : 'Sunny',
-    maxTemp: 22 + (i % 5),
-    minTemp: 12 + (i % 4),
-    rainAmount: i % 4 === 0 ? (i * 2 + 1) : 0,
-    windSpeed: 10 + i,
-    uvIndex: 5 + (i % 4),
-    humidity: 50 + (i % 20),
-    sprayingSuitability: i % 4 === 0 ? 'Poor' : i % 3 === 0 ? 'Fair' : 'Excellent'
+    condition: i % 5 === 0 ? 'Heavy Rain' : i % 3 === 0 ? 'Cloudy' : 'Sunny',
+    maxTemp: 23 + (i % 4),
+    minTemp: 13 + (i % 3),
+    rainAmount: i % 5 === 0 ? (i * 3.5 + 4) : i % 3 === 0 ? 1.2 : 0,
+    windSpeed: 8 + i,
+    uvIndex: 6 + (i % 3),
+    humidity: 55 + (i % 15),
+    et0: (3.8 + (i % 4) * 0.3).toFixed(1),
+    sprayingSuitability: i % 5 === 0 ? 'Poor' : i % 3 === 0 ? 'Fair' : 'Excellent'
   };
 });
 
 const COLUMNS = [
-  { key: 'date', label: 'Date' },
+  { key: 'date', label: 'Date', sortable: true },
   { key: 'day', label: 'Day' },
   { key: 'condition', label: 'Condition' },
   { key: 'maxTemp', label: 'Max Temp (°C)' },
   { key: 'minTemp', label: 'Min Temp (°C)' },
   { key: 'rainAmount', label: 'Rain (mm)' },
   { key: 'windSpeed', label: 'Wind (km/h)' },
+  { key: 'et0', label: 'ET0 Evap (mm)' },
   {
     key: 'sprayingSuitability',
-    label: 'Spraying Suitability',
+    label: 'Spraying Window',
     render: (val: string) => {
       let statusType: 'success' | 'warning' | 'error' | 'default' = 'default';
       if (val === 'Excellent') statusType = 'success';
@@ -64,13 +71,28 @@ const COLUMNS = [
 ];
 
 export default function WeatherPage() {
+  const [forecastData, setForecastData] = useState(MOCK_FORECAST);
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
 
+  // New Sensor Modal Form State
+  const [newSensor, setNewSensor] = useState({
+    name: 'North Sector Telemetry Station',
+    location: 'North Field - Alpha',
+    type: 'Multi-Depth Soil & Climate Station',
+    frequency: '15 Minutes',
+    installDate: new Date().toISOString().split('T')[0]
+  });
+
   const handleViewDetails = (row: any) => {
     setSelectedRow(row);
     setDrawerOpen(true);
+  };
+
+  const handleSaveSensor = () => {
+    alert(`New weather station "${newSensor.name}" added to ${newSensor.location}!`);
+    setModalOpen(false);
   };
 
   const tabs = [
@@ -79,15 +101,66 @@ export default function WeatherPage() {
       label: 'Overview & Live Station',
       icon: <Sun size={18} />,
       content: (
-        <div style={{ padding: '1rem' }}>
-          <div className={styles.heroGraphic}>
-            Current Conditions: Partly Cloudy, 24°C
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Live Station Banner */}
+          <div style={{ background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(22, 101, 52, 0.9))', color: 'white', padding: '1.75rem', borderRadius: '16px', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Sun className="text-amber-400" size={32} />
+                <div>
+                  <h2 style={{ fontSize: '2rem', fontWeight: 800, margin: 0 }}>24°C / 75°F</h2>
+                  <span style={{ fontSize: '0.9rem', color: 'rgba(255,255,255,0.8)' }}>Partly Cloudy • Nakuru Highlands Station #WS-409</span>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '1.5rem', background: 'rgba(255,255,255,0.1)', padding: '12px 20px', borderRadius: '12px', backdropFilter: 'blur(8px)' }}>
+              <div>
+                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase' }}>Evapotranspiration</span>
+                <strong style={{ display: 'block', fontSize: '1.1rem' }}>4.2 mm/day</strong>
+              </div>
+              <div style={{ borderLeft: '1px solid rgba(255,255,255,0.2)', paddingLeft: '1.5rem' }}>
+                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase' }}>Dew Point</span>
+                <strong style={{ display: 'block', fontSize: '1.1rem' }}>14°C</strong>
+              </div>
+              <div style={{ borderLeft: '1px solid rgba(255,255,255,0.2)', paddingLeft: '1.5rem' }}>
+                <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase' }}>GDD Accumulator</span>
+                <strong style={{ display: 'block', fontSize: '1.1rem' }}>1,420 GDD</strong>
+              </div>
+            </div>
           </div>
-          <div className={styles.weatherAlert}>
-            <AlertTriangle size={20} /> Frost Warning for North Fields tonight.
+
+          {/* Alert Banner */}
+          <div style={{ background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.3)', color: 'var(--text-primary)', padding: '12px 18px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <AlertTriangle className="text-amber-500 shrink-0" size={22} />
+            <div style={{ fontSize: '0.875rem' }}>
+              <strong>Frost Warning Advisory:</strong> Minimum temperature expected to drop to 4°C in North Fields tonight between 03:00 AM and 06:00 AM. Recommend irrigating early or using crop covers for vulnerable tomato & vegetable plots.
+            </div>
           </div>
-          <div style={{ marginTop: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-            24-hour hourly forecast strip here.
+
+          {/* 24-Hour Forecast Strip */}
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '16px', border: '1px solid var(--border-subtle)' }}>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--text-primary)' }}>24-Hour Operational Spray & Weather Forecast</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.75rem' }}>
+              {[
+                { time: '06:00 AM', temp: '16°C', icon: <Sun size={18} className="text-amber-400" />, wind: '6 km/h', spray: 'Safe' },
+                { time: '09:00 AM', temp: '19°C', icon: <Sun size={18} className="text-amber-400" />, wind: '8 km/h', spray: 'Safe' },
+                { time: '12:00 PM', temp: '24°C', icon: <Sun size={18} className="text-amber-400" />, wind: '12 km/h', spray: 'Caution' },
+                { time: '03:00 PM', temp: '25°C', icon: <CloudRain size={18} className="text-blue-400" />, wind: '16 km/h', spray: 'Avoid' },
+                { time: '06:00 PM', temp: '21°C', icon: <CloudRain size={18} className="text-blue-400" />, wind: '10 km/h', spray: 'Caution' },
+                { time: '09:00 PM', temp: '18°C', icon: <Sun size={18} className="text-amber-400" />, wind: '5 km/h', spray: 'Safe' },
+              ].map((h, idx) => (
+                <div key={idx} style={{ background: 'var(--bg-base)', padding: '10px', borderRadius: '10px', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>{h.time}</span>
+                  <div style={{ margin: '6px 0' }}>{h.icon}</div>
+                  <strong style={{ fontSize: '0.9rem', color: 'var(--text-primary)', display: 'block' }}>{h.temp}</strong>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block' }}>Wind {h.wind}</span>
+                  <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '2px 6px', borderRadius: '10px', marginTop: '4px', display: 'inline-block', background: h.spray === 'Safe' ? 'rgba(34, 197, 94, 0.15)' : h.spray === 'Caution' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(239, 68, 68, 0.15)', color: h.spray === 'Safe' ? 'var(--color-primary-light)' : h.spray === 'Caution' ? '#F59E0B' : '#EF4444' }}>
+                    {h.spray}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )
@@ -99,14 +172,17 @@ export default function WeatherPage() {
       content: (
         <DataTable
           columns={COLUMNS}
-          data={MOCK_FORECAST}
+          data={forecastData}
           pageSize={14}
           onViewDetails={handleViewDetails}
           expandedContent={(row) => (
-            <div style={{ padding: '1rem', background: 'var(--bg-surface)' }}>
-              <p><strong>UV Index:</strong> {row.uvIndex}</p>
-              <p><strong>Humidity:</strong> {row.humidity}%</p>
-              <p><strong>Detailed Notes:</strong> Expected optimal conditions for field operations between 10 AM and 2 PM.</p>
+            <div style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', fontSize: '0.875rem' }}>
+                <p><strong>UV Index:</strong> {row.uvIndex} (Moderate)</p>
+                <p><strong>Humidity:</strong> {row.humidity}%</p>
+                <p><strong>Evapotranspiration (ET0):</strong> {row.et0} mm/day</p>
+                <p><strong>Recommended Action:</strong> Optimal chemical spraying window between 07:00 AM and 10:30 AM.</p>
+              </div>
             </div>
           )}
         />
@@ -117,8 +193,29 @@ export default function WeatherPage() {
       label: 'Agricultural Advisory',
       icon: <AlertTriangle size={18} />,
       content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Field-specific recommendations (Best Irrigation Windows, Optimal Chemical Spraying Hours).
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Irrigation Schedule Recommendation</h4>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>Calculated from ET0 4.2mm/day and soil tension sensors.</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.875rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--bg-base)', borderRadius: '8px' }}>
+                <span>North Field - Maize Alpha</span>
+                <strong style={{ color: 'var(--color-primary-light)' }}>Run 14mm Drip (45 mins)</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--bg-base)', borderRadius: '8px' }}>
+                <span>East Orchard - Beans</span>
+                <strong>Sufficient Moisture (Skip)</strong>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Harvesting & Machinery Window</h4>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>Soil trafficability and moisture content for heavy equipment.</p>
+            <div style={{ padding: '10px 14px', background: 'rgba(34, 197, 94, 0.15)', color: 'var(--color-primary-light)', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600 }}>
+              ✓ Excellent soil dry-down condition for Combine Harvester operations over the next 48 hours.
+            </div>
+          </div>
         </div>
       )
     },
@@ -127,28 +224,24 @@ export default function WeatherPage() {
       label: 'Soil & Sensor Telemetry',
       icon: <Thermometer size={18} />,
       content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Multi-depth soil moisture sensors, growing degree days (GDD) accumulator chart.
-        </div>
-      )
-    },
-    {
-      id: 'historical',
-      label: 'Historical Climate',
-      icon: <BarChart2 size={18} />,
-      content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Monthly rainfall comparison vs 10-year historical average chart, drought severity index.
-        </div>
-      )
-    },
-    {
-      id: 'map',
-      label: 'Satellite Weather Map',
-      icon: <Map size={18} />,
-      content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Simulated radar & satellite precipitation overlay view card with map controls.
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Soil Moisture (10cm Depth)</span>
+            <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '6px 0', color: 'var(--text-primary)' }}>34%</h3>
+            <StatusBadge status="success" label="Optimal Root Zone" size="sm" />
+          </div>
+
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Soil Moisture (30cm Depth)</span>
+            <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '6px 0', color: 'var(--text-primary)' }}>42%</h3>
+            <StatusBadge status="success" label="Good Subsoil Reserve" size="sm" />
+          </div>
+
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Soil Temperature (10cm)</span>
+            <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '6px 0', color: 'var(--text-primary)' }}>18.6°C</h3>
+            <StatusBadge status="info" label="Favorable Microbial Activity" size="sm" />
+          </div>
         </div>
       )
     }
@@ -169,7 +262,7 @@ export default function WeatherPage() {
             <Download size={16} /> Export Report
           </button>
           <button className={`${styles.actionBtn} ${styles.primaryBtn}`} onClick={() => setModalOpen(true)}>
-            <Plus size={16} /> Add Sensor
+            <Plus size={16} /> Add Telemetry Sensor
           </button>
         </div>
       </header>
@@ -198,8 +291,8 @@ export default function WeatherPage() {
         <KPICard
           title="Soil Moisture"
           value="34%"
-          icon={<BarChart2 size={20} />}
-          trend={{ value: 'Optimal', label: 'status', isPositive: true }}
+          icon={<Droplet size={20} />}
+          trend={{ value: 'Optimal', isPositive: true }}
         />
       </div>
 
@@ -208,8 +301,7 @@ export default function WeatherPage() {
       <DetailDrawer
         isOpen={isDrawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title="Forecast Day Details"
-        footer={<button className={`${styles.actionBtn} ${styles.primaryBtn}`} style={{width:'100%', justifyContent:'center'}}>Schedule Operation</button>}
+        title="Weather Forecast Breakdown"
       >
         {selectedRow && (
           <div className={styles.drawerContent}>
@@ -226,34 +318,29 @@ export default function WeatherPage() {
 
             <div className={styles.drawerRow}>
               <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Max Temp</span>
-                <span className={styles.drawerValue}>{selectedRow.maxTemp} °C</span>
+                <span className={styles.drawerLabel}>Max / Min Temp</span>
+                <span className={styles.drawerValue}>{selectedRow.maxTemp}°C / {selectedRow.minTemp}°C</span>
               </div>
               <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Min Temp</span>
-                <span className={styles.drawerValue}>{selectedRow.minTemp} °C</span>
+                <span className={styles.drawerLabel}>Rainfall Amount</span>
+                <span className={styles.drawerValue}>{selectedRow.rainAmount} mm</span>
               </div>
             </div>
 
             <div className={styles.drawerRow}>
               <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Rain Amount</span>
-                <span className={styles.drawerValue}>{selectedRow.rainAmount} mm</span>
+                <span className={styles.drawerLabel}>Wind & Humidity</span>
+                <span className={styles.drawerValue}>{selectedRow.windSpeed} km/h | {selectedRow.humidity}%</span>
               </div>
               <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Wind Speed</span>
-                <span className={styles.drawerValue}>{selectedRow.windSpeed} km/h</span>
+                <span className={styles.drawerLabel}>Evapotranspiration (ET0)</span>
+                <span className={styles.drawerValue}>{selectedRow.et0} mm/day</span>
               </div>
             </div>
 
             <div className={styles.drawerSection}>
-              <span className={styles.drawerLabel}>Spraying Suitability</span>
+              <span className={styles.drawerLabel}>Spraying Suitability Window</span>
               <span className={styles.drawerValue}>{selectedRow.sprayingSuitability}</span>
-            </div>
-            
-            <div className={styles.drawerSection}>
-              <span className={styles.drawerLabel}>48-Hour Spray Window Matrix</span>
-              <span className={styles.drawerValue} style={{color: 'var(--text-muted)'}}>Matrix calculator preview goes here...</span>
             </div>
           </div>
         )}
@@ -262,18 +349,44 @@ export default function WeatherPage() {
       <ModalForm
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add Weather Sensor Station"
-        onSubmit={() => {
-          setModalOpen(false);
-          alert('Saved successfully!');
-        }}
-        submitLabel="Deploy Sensor"
+        title="Add Telemetry Sensor Station"
+        onSubmit={handleSaveSensor}
+        submitLabel="Deploy Station"
       >
-        <p style={{marginBottom: '1rem', color: 'var(--text-secondary)'}}>Register a new field telemetry sensor station to the network.</p>
-        <div style={{display:'flex', flexDirection:'column', gap:'1rem'}}>
-          <input type="text" placeholder="Sensor ID / MAC Address" style={{padding:'0.5rem', borderRadius:'0.375rem', border:'1px solid var(--border-subtle)'}} />
-          <input type="text" placeholder="Field Assignment" style={{padding:'0.5rem', borderRadius:'0.375rem', border:'1px solid var(--border-subtle)'}} />
-          <input type="text" placeholder="GPS Coordinates" style={{padding:'0.5rem', borderRadius:'0.375rem', border:'1px solid var(--border-subtle)'}} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Station Name / ID</label>
+            <input 
+              type="text" 
+              value={newSensor.name}
+              onChange={(e) => setNewSensor({...newSensor, name: e.target.value})}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Field / Sector Location</label>
+            <input 
+              type="text" 
+              value={newSensor.location}
+              onChange={(e) => setNewSensor({...newSensor, location: e.target.value})}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Sensor Station Type</label>
+            <select 
+              value={newSensor.type}
+              onChange={(e) => setNewSensor({...newSensor, type: e.target.value})}
+              style={{ width: '100%', padding: '0.6rem', borderRadius: '6px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)' }}
+            >
+              <option>Multi-Depth Soil & Climate Station</option>
+              <option>Leaf Wetness & Humidity Telemetry</option>
+              <option>Solar Radiation & UV Meter</option>
+              <option>Rain Gauge & Anemometer</option>
+            </select>
+          </div>
         </div>
       </ModalForm>
     </div>

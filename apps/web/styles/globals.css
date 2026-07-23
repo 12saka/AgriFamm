@@ -93,6 +93,8 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 80px;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -104,6 +106,7 @@ body {
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -185,19 +188,29 @@ button, input, select, textarea {
 }
 
 [data-theme="dark"] {
-  --bg-base: hsl(220, 20%, 10%);
-  --bg-surface: hsl(220, 15%, 14%);
-  --bg-card: hsl(220, 15%, 16%);
-  --bg-active: hsl(220, 15%, 20%);
-  --text-primary: hsl(0, 0%, 92%);
-  --text-secondary: hsl(0, 0%, 68%);
-  --text-muted: hsl(0, 0%, 50%);
-  --border-subtle: hsl(220, 10%, 22%);
-  --border-focus: hsl(142, 70%, 45%);
-  --glass-bg: rgba(20, 25, 35, 0.85);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
-  --shadow-md: 0 4px 6px rgba(0,0,0,0.25);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,0.3);
+  --bg-canvas: #0F172A;
+  --bg-base: #0F172A;
+  --bg-surface: #1E293B;
+  --bg-card: #1E293B;
+  --bg-active: #334155;
+  
+  --border-subtle: #334155;
+  --border-focus: #22C55E;
+  --border-glass: rgba(34, 197, 94, 0.15);
+  
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-primary-on-accent: #FFFFFF;
+  
+  --glass-bg: rgba(15, 23, 42, 0.9);
+  --glass-border: 1px solid rgba(51, 65, 85, 0.8);
+  
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.7), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
 }
 
 

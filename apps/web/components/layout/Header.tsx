@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Menu } from 'lucide-react';
 import { FarmSwitcher } from './FarmSwitcher';
 import { CommandPalette } from './CommandPalette';
 import { WeatherWidget } from './WeatherWidget';
@@ -12,7 +12,11 @@ import { ProfileDropdown } from './ProfileDropdown';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import styles from './Header.module.css';
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  onToggleMobileSidebar?: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onToggleMobileSidebar }) => {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   // Open on Ctrl+K
@@ -25,7 +29,18 @@ export const Header: React.FC = () => {
     <>
       <header className={styles.header}>
         <div className={styles.left}>
-          <FarmSwitcher />
+          {onToggleMobileSidebar && (
+            <button 
+              className={styles.mobileMenuBtn} 
+              onClick={onToggleMobileSidebar}
+              aria-label="Toggle navigation menu"
+            >
+              <Menu size={22} />
+            </button>
+          )}
+          <div className={styles.farmSwitcherWrapper}>
+            <FarmSwitcher />
+          </div>
         </div>
 
         <div className={styles.center}>
@@ -45,7 +60,9 @@ export const Header: React.FC = () => {
         </div>
 
         <div className={styles.right}>
-          <WeatherWidget temp={22} condition="sunny" location="Malibu Farm" rainProbability={10} />
+          <div className={styles.weatherWrapper}>
+            <WeatherWidget temp={22} condition="sunny" location="Malibu Farm" rainProbability={10} />
+          </div>
           
           <div className={styles.actions}>
             <QuickActionMenu />
