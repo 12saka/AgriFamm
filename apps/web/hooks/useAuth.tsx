@@ -33,7 +33,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: 'mock-user-123',
             email: 'timothy@agrifamm.com',
             name: 'Timothy Kipsorem',
-            role: 'ADMIN' as any
+            role: 'ADMIN' as any,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
           });
         }
       }

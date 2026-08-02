@@ -3,16 +3,17 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
-  Compass, MapPin, Layers, Sprout, ArrowRight, Plus, X, Building, 
-  Beef, Globe, Shield, Activity, Thermometer, Droplet, Eye, Filter, Download
+  Compass, MapPin, Layers, Sprout, Plus, Building, 
+  Beef, Globe, Thermometer, Droplet, Eye, Filter, Download, 
+  RotateCcw, Maximize2, Trash2, Calendar, CheckCircle2, Clock, Wrench, FileText, AlertTriangle 
 } from 'lucide-react';
-import { 
-  KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Card, Input 
-} from '@farmerp/ui';
+import { KPICard, TabWorkspace, DataTable, StatusBadge, Card, Input, DetailDrawer } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog } from '../../components/page';
 import styles from './fields.module.css';
 
 interface FieldPlot {
   id: string;
+  farmId: string;
   name: string;
   size: string;
   coords: string;
@@ -22,23 +23,33 @@ interface FieldPlot {
   allocatedLivestock: string;
   ndviScore: number;
   npk: { n: number; p: number; k: number };
+  plantingDate: string;
+  expectedHarvest: string;
+  assignedWorker: string;
+  irrigationStatus: string;
 }
 
 const INITIAL_FIELDS: FieldPlot[] = [
   { 
-    id: 'FLD-ALPHA', 
+    id: 'FLD-MAL-01', 
+    farmId: '1',
     name: 'North Field - Alpha', 
     size: '45 Acres (18.2 ha)', 
     coords: '36.3218° E, 0.2894° S', 
-    crop: 'Maize (Pioneer H-32)', 
+    crop: 'Maize (DK8031)', 
     soil: 'Clay Loam (pH 6.5)', 
     drainage: 'High', 
     allocatedLivestock: '18 Dairy Cattle (Pasture Rotational)',
     ndviScore: 0.84,
-    npk: { n: 120, p: 45, k: 90 }
+    npk: { n: 120, p: 45, k: 90 },
+    plantingDate: '2026-04-05',
+    expectedHarvest: '2026-08-15',
+    assignedWorker: 'Timothy Kiprop',
+    irrigationStatus: 'Drip Irrigation Active',
   },
   { 
-    id: 'FLD-BETA', 
+    id: 'FLD-MAL-02', 
+    farmId: '1',
     name: 'East Valley Orchard - Beta', 
     size: '22 Acres (8.9 ha)', 
     coords: '36.3245° E, 0.2912° S', 
@@ -47,32 +58,46 @@ const INITIAL_FIELDS: FieldPlot[] = [
     drainage: 'Medium', 
     allocatedLivestock: '12 Beef Cattle (Free Range)',
     ndviScore: 0.79,
-    npk: { n: 95, p: 35, k: 75 }
+    npk: { n: 95, p: 35, k: 75 },
+    plantingDate: '2026-04-20',
+    expectedHarvest: '2026-07-28',
+    assignedWorker: 'Sarah Wanjiku',
+    irrigationStatus: 'Rainfed Moisture Optimal',
   },
   { 
-    id: 'FLD-GAMMA', 
+    id: 'FLD-MAL-03', 
+    farmId: '1',
     name: 'Silo Hill - Gamma', 
     size: '60 Acres (24.3 ha)', 
     coords: '36.3190° E, 0.2861° S', 
     crop: 'Barley & Silage', 
     soil: 'Sandy Clay (pH 6.2)', 
     drainage: 'Optimal', 
-    allocatedLivestock: '8 Goats & 3 Sheep (Paddock 4)',
-    ndviScore: 0.88,
-    npk: { n: 110, p: 50, k: 85 }
+    allocatedLivestock: '8 Goats & 3 Sheep',
+    ndviScore: 0.91,
+    npk: { n: 110, p: 50, k: 85 },
+    plantingDate: '2026-03-10',
+    expectedHarvest: '2026-07-10',
+    assignedWorker: 'Grace Omwamba',
+    irrigationStatus: 'Sprinkler System Active',
   },
   { 
-    id: 'FLD-DELTA', 
-    name: 'West Meadow - Delta', 
-    size: '30 Acres (12.1 ha)', 
-    coords: '36.3210° E, 0.2850° S', 
-    crop: 'Pasture Grass & Clover', 
-    soil: 'Loam Soil (pH 6.6)', 
-    drainage: 'Optimal', 
-    allocatedLivestock: '10 Heifers (Pasture Grazing)',
-    ndviScore: 0.91,
-    npk: { n: 105, p: 40, k: 80 }
-  }
+    id: 'FLD-NAK-01', 
+    farmId: '2',
+    name: 'Highland Field 1 - Wheat Sector', 
+    size: '80 Acres (32.3 ha)', 
+    coords: '36.0821° E, 0.2831° S', 
+    crop: 'Grade-1 Wheat', 
+    soil: 'Volcanic Ash Soil (pH 6.4)', 
+    drainage: 'High', 
+    allocatedLivestock: '24 Friesian Cows',
+    ndviScore: 0.88,
+    npk: { n: 130, p: 50, k: 95 },
+    plantingDate: '2026-04-12',
+    expectedHarvest: '2026-09-01',
+    assignedWorker: 'John Doe',
+    irrigationStatus: 'Rainfed',
+  },
 ];
 
 export default function FieldsPage() {
@@ -80,85 +105,82 @@ export default function FieldsPage() {
   const [selectedField, setSelectedField] = useState<FieldPlot | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
-  const [farmSize, setFarmSize] = useState('157 Acres (63.5 ha)');
   const [farmName, setFarmName] = useState('Malibu Enterprise Farm');
   const [farmLocation, setFarmLocation] = useState('Nakuru Highlands, Rift Valley (36.3218° E, 0.2894° S)');
+  const [activeFarmId, setActiveFarmId] = useState('1');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cropFilter, setCropFilter] = useState('All');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'soil' | 'crop' | 'irrigation' | 'tasks' | 'inputs' | 'yield' | 'scouting'>('overview');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const savedSize = localStorage.getItem('agrifamm_farm_size');
+      const savedFarmId = localStorage.getItem('agrifamm_active_farm_id') || '1';
+      setActiveFarmId(savedFarmId);
+
       const savedName = localStorage.getItem('agrifamm_farm_name');
       const savedLoc = localStorage.getItem('agrifamm_farm_location');
-      if (savedSize) setFarmSize(savedSize);
       if (savedName) setFarmName(savedName);
       if (savedLoc) setFarmLocation(savedLoc);
-
-      const urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('action') === 'add') {
-        setIsModalOpen(true);
-      }
     }
   }, []);
 
-  const columns = [
-    { key: 'id', label: 'Field ID', sortable: true },
-    { key: 'name', label: 'Field Sector Name', sortable: true },
-    { key: 'size', label: 'Acreage Size', sortable: true },
-    { key: 'coords', label: 'GPS Coordinates' },
-    { key: 'crop', label: 'Current Crop / Cover' },
-    {
-      key: 'allocatedLivestock',
-      label: 'Allocated Livestock',
-      render: (val: string) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(22, 163, 74, 0.15)', color: 'var(--color-primary-light)', padding: '3px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600 }}>
-          <Beef size={12} /> {val}
-        </span>
-      )
-    },
-    { key: 'soil', label: 'Soil Profile' },
-    {
-      key: 'ndviScore',
-      label: 'NDVI Vegetation',
-      render: (val: number) => (
-        <StatusBadge status={val >= 0.85 ? 'success' : 'info'} label={`${(val * 100).toFixed(0)}% Healthy`} size="sm" />
-      )
-    }
-  ];
+  const activeFields = fieldList.filter(f => (!f.farmId || f.farmId === activeFarmId) &&
+    (f.name.toLowerCase().includes(searchQuery.toLowerCase()) || f.id.toLowerCase().includes(searchQuery.toLowerCase())) &&
+    (cropFilter === 'All' || f.crop.toLowerCase().includes(cropFilter.toLowerCase()))
+  );
 
   const handleViewDetails = (row: FieldPlot) => {
     setSelectedField(row);
     setIsDrawerOpen(true);
+    setDrawerTab('overview');
   };
 
-  const tabs = [
+  const columns: any[] = [
+    { id: 'id', label: 'Field ID', accessor: (row: any) => row.id, sortable: true },
+    { id: 'name', label: 'Field Sector Name', accessor: (row: any) => row.name, sortable: true },
+    { id: 'size', label: 'Acreage Size', accessor: (row: any) => row.size, sortable: true },
+    { id: 'coords', label: 'GPS Coordinates', accessor: (row: any) => row.coords },
+    { id: 'crop', label: 'Current Crop / Cover', accessor: (row: any) => row.crop },
+    {
+      id: 'allocatedLivestock',
+      label: 'Allocated Livestock',
+      accessor: (row: any) => row.allocatedLivestock,
+      render: (val: string) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(22, 163, 74, 0.15)', color: 'var(--color-primary-light)', padding: '3px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600 }}>
+          <Beef size={12} /> {val}
+        </span>
+      ),
+    },
+    { id: 'soil', label: 'Soil Profile', accessor: (row: any) => row.soil },
+    {
+      id: 'ndviScore',
+      label: 'NDVI Vegetation',
+      accessor: (row: any) => row.ndviScore,
+      render: (val: number) => (
+        <StatusBadge status={val >= 0.85 ? 'success' : 'info'} label={`${(val * 100).toFixed(0)}% Healthy`} size="sm" />
+      ),
+    },
+  ];
+
+  const mainTabs = [
     {
       id: 'directory',
-      label: 'Field Parcels & Mapping',
+      label: 'Field Parcels Directory',
       icon: <Layers size={18} />,
-      badge: fieldList.length,
+      badge: activeFields.length,
       content: (
-        <DataTable
-          columns={columns}
-          data={fieldList}
-          searchable
-          selectable
-          pageSize={10}
-          onViewDetails={handleViewDetails}
-          expandedContent={(row: FieldPlot) => (
-            <div style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', fontSize: '0.875rem' }}>
-                <p><strong>Drainage Rating:</strong> {row.drainage}</p>
-                <p><strong>Nitrogen (N):</strong> {row.npk.n} kg/ha</p>
-                <p><strong>Phosphorus (P):</strong> {row.npk.p} kg/ha</p>
-                <p><strong>Potassium (K):</strong> {row.npk.k} kg/ha</p>
-                <p><strong>NDVI Vegetation Index:</strong> {row.ndviScore} (Optimal Chlorophyll)</p>
-                <p><strong>Allocated Animals:</strong> {row.allocatedLivestock}</p>
-              </div>
-            </div>
-          )}
-        />
-      )
+        <DataStateWrapper isEmpty={activeFields.length === 0} emptyTitle="No fields matching criteria">
+          <DataTable
+            columns={columns}
+            data={activeFields}
+            searchable={false}
+            onViewDetails={handleViewDetails}
+            pageSize={10}
+          />
+        </DataStateWrapper>
+      ),
     },
     {
       id: 'soil',
@@ -166,7 +188,7 @@ export default function FieldsPage() {
       icon: <Compass size={18} />,
       content: (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {fieldList.map(f => (
+          {activeFields.map(f => (
             <div key={f.id} style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
                 <div>
@@ -210,55 +232,31 @@ export default function FieldsPage() {
             </div>
           ))}
         </div>
-      )
+      ),
     },
-    {
-      id: 'grazing',
-      label: 'Livestock Grazing Paddock Schedule',
-      icon: <Beef size={18} />,
-      content: (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          {fieldList.map(f => (
-            <div key={f.id} style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <strong style={{ color: 'var(--text-primary)' }}>{f.name}</strong>
-                <StatusBadge status="info" label="Grazing Active" size="sm" />
-              </div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-primary-light)', margin: '0 0 8px 0', fontWeight: 600 }}>
-                <Beef size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-                {f.allocatedLivestock}
-              </p>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Resting Period: 18 Days • Stocking Density: 1.2 Livestock Units / Hectare
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-    }
   ];
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Fields & Land Management</h1>
-          <p className={styles.subtitle}>Geospatial mapping, allocated livestock grazing, soil profiles, and farm site location.</p>
-        </div>
-        <div className={styles.headerActions}>
-          <Link href="/farms">
-            <button className={styles.actionBtn}>
-              <Building size={16} /> View Farm Profile
-            </button>
-          </Link>
-          <button onClick={() => setIsModalOpen(true)} className={styles.addBtn}>
-            <Plus size={16} /> Add New Field
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Fields & Geospatial Land Mapping"
+        subtitle="Geospatial satellite mapping, allocated livestock grazing, soil profiles, and farm site location."
+        primaryAction={{
+          label: 'Add New Field',
+          icon: <Plus size={16} />,
+          onClick: () => setIsModalOpen(true),
+        }}
+        secondaryActions={[
+          {
+            label: 'View Farm Profile',
+            icon: <Building size={16} />,
+            onClick: () => { window.location.href = '/farms'; },
+          },
+        ]}
+      />
 
-      {/* FARM SITE & LOCATION DETAILS CARD */}
-      <Card style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '1.25rem' }}>
+      {/* FARM SITE DETAILS CARD */}
+      <Card style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(22, 163, 74, 0.15)', color: 'var(--color-primary-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -289,38 +287,36 @@ export default function FieldsPage() {
         </div>
       </Card>
 
-      {/* 5 KPI CARDS ROW */}
-      <div className={styles.kpiGrid}>
-        <KPICard
-          title="Total Land Area"
-          value={farmSize}
-          icon={<Layers size={20} />}
-        />
-        <KPICard
-          title="Cultivated Area"
-          value="100%"
-          icon={<Sprout size={20} />}
-        />
-        <KPICard
-          title="Allocated Livestock"
-          value="42 Animals"
-          icon={<Beef size={20} />}
-        />
-        <KPICard
-          title="Average Soil pH"
-          value="6.5 pH"
-          icon={<Compass size={20} />}
-        />
-        <KPICard
-          title="Soil Moisture"
-          value="38%"
-          icon={<Droplet size={20} />}
-          trend={{ value: 'Optimal', isPositive: true }}
-        />
-      </div>
+      <KpiGrid columns={5}>
+        <KPICard title="Total Land Area" value="210 Hectares" icon={<Layers size={20} />} trend={{ value: 12, label: 'vs last season', isPositive: true }} />
+        <KPICard title="Cultivated Area" value="100%" icon={<Sprout size={20} />} trend={{ value: 100, label: 'Fully Occupied', isPositive: true }} />
+        <KPICard title="Allocated Livestock" value="42 Animals" icon={<Beef size={20} />} trend={{ value: 4, label: 'Paddocks Active', isPositive: true }} />
+        <KPICard title="Average Soil pH" value="6.5 pH" icon={<Compass size={20} />} trend={{ value: 0, label: 'Optimal', isPositive: true }} />
+        <KPICard title="Soil Moisture" value="38%" icon={<Droplet size={20} />} trend={{ value: 'Optimal', isPositive: true }} />
+      </KpiGrid>
 
-      {/* INTERACTIVE GEOSPATIAL MAP CARD */}
-      <div className={styles.mapCard}>
+      <PageToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search field name or parcel ID..."
+        filters={[
+          {
+            id: 'crop',
+            label: 'Crop Filter',
+            value: cropFilter,
+            onChange: setCropFilter,
+            options: [
+              { value: 'All', label: 'All Crop Covers' },
+              { value: 'Maize', label: 'Maize' },
+              { value: 'Beans', label: 'Beans' },
+              { value: 'Barley', label: 'Barley' },
+            ],
+          },
+        ]}
+      />
+
+      {/* GEOSPATIAL MAP OVERVIEW CARD */}
+      <div className={styles.mapCard} style={{ marginBottom: '1.5rem' }}>
         <div className={styles.mapHeader}>
           <h3 className={styles.mapTitle}>Geospatial Field Satellite Overview & Vegetation Heatmap</h3>
           <StatusBadge status="success" label="NDVI Sentinel-2 Active" size="sm" />
@@ -347,114 +343,236 @@ export default function FieldsPage() {
         </div>
       </div>
 
-      <TabWorkspace tabs={tabs} defaultTabId="directory" />
+      <TabWorkspace tabs={mainTabs} />
 
+      {/* RICH 8-TAB FIELD DETAIL DRAWER */}
       <DetailDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        title="Field Parcel Detail Profile"
-        footer={<button className={styles.addBtn} style={{ width: '100%', justifyContent: 'center' }} onClick={() => alert('Soil test logged')}>Record Soil Test</button>}
+        title={selectedField ? selectedField.name : 'Field Parcel Profile'}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+            <button
+              onClick={() => setDeleteConfirmOpen(true)}
+              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              <Trash2 size={14} /> Remove Parcel
+            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={() => setIsDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
+                Close
+              </button>
+              <button onClick={() => alert('Soil test logged')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+                Record Soil Test
+              </button>
+            </div>
+          </div>
+        }
       >
         {selectedField && (
-          <div className={styles.drawerContent}>
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Field Sector Name</span>
-                <span className={styles.drawerValue}>{selectedField.name}</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Header Card */}
+            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ID: {selectedField.id}</span>
+                <StatusBadge status={selectedField.ndviScore >= 0.85 ? 'success' : 'info'} label={`NDVI ${(selectedField.ndviScore * 100).toFixed(0)}%`} />
               </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Field ID</span>
-                <span className={styles.drawerValue}>{selectedField.id}</span>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: 800 }}>{selectedField.name}</h3>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedField.size} • {selectedField.crop}</p>
+            </div>
+
+            {/* 2x2 KPI Summary */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>GPS Boundary</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedField.coords}</strong>
+              </div>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Soil Profile</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedField.soil}</strong>
+              </div>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Assigned Worker</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedField.assignedWorker}</strong>
+              </div>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Irrigation Status</span>
+                <strong style={{ display: 'block', fontSize: '0.85rem', color: 'var(--color-primary-light)', marginTop: '2px' }}>{selectedField.irrigationStatus}</strong>
               </div>
             </div>
 
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Acreage Size</span>
-                <span className={styles.drawerValue}>{selectedField.size}</span>
-              </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>GPS Coordinates</span>
-                <span className={styles.drawerValue}>{selectedField.coords}</span>
-              </div>
+            {/* Sub-Tabs */}
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px', overflowX: 'auto' }}>
+              {(['overview', 'soil', 'crop', 'irrigation', 'tasks', 'inputs', 'yield', 'scouting'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setDrawerTab(tab)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    border: 'none',
+                    background: drawerTab === tab ? 'var(--color-primary)' : 'transparent',
+                    color: drawerTab === tab ? 'white' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {tab}
+                </button>
+              ))}
             </div>
 
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Current Crop Cover</span>
-                <span className={styles.drawerValue}>{selectedField.crop}</span>
+            {drawerTab === 'overview' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Drainage Rating:</span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{selectedField.drainage}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Allocated Livestock:</span>
+                  <strong style={{ color: 'var(--color-primary-light)' }}>{selectedField.allocatedLivestock}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Planting Date:</span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{selectedField.plantingDate}</strong>
+                </div>
               </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Soil Profile</span>
-                <span className={styles.drawerValue}>{selectedField.soil}</span>
+            )}
+
+            {drawerTab === 'soil' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>SOIL NPK NUTRIENT LEVELS</span>
+                <div style={{ background: 'var(--bg-base)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                  <p style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Nitrogen (N): <strong>{selectedField.npk.n} kg/ha</strong></p>
+                  <p style={{ margin: '0 0 4px 0', color: 'var(--text-primary)' }}>Phosphorus (P): <strong>{selectedField.npk.p} kg/ha</strong></p>
+                  <p style={{ margin: 0, color: 'var(--text-primary)' }}>Potassium (K): <strong>{selectedField.npk.k} kg/ha</strong></p>
+                </div>
               </div>
-            </div>
+            )}
 
-            <div className={styles.drawerSection}>
-              <span className={styles.drawerLabel}>Allocated Livestock Grazing</span>
-              <span className={styles.drawerValue} style={{ color: 'var(--color-primary-light)' }}>
-                <Beef size={16} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '6px' }} />
-                {selectedField.allocatedLivestock}
-              </span>
-            </div>
+            {drawerTab === 'crop' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <strong style={{ color: 'var(--text-primary)', display: 'block' }}>Current Crop: {selectedField.crop}</strong>
+                <p style={{ margin: '4px 0 0 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Expected Harvest: {selectedField.expectedHarvest}</p>
+              </div>
+            )}
 
-            <div className={styles.drawerSection}>
-              <span className={styles.drawerLabel}>Soil N-P-K Levels</span>
-              <span className={styles.drawerValue}>N: {selectedField.npk.n} kg/ha | P: {selectedField.npk.p} kg/ha | K: {selectedField.npk.k} kg/ha</span>
-            </div>
+            {drawerTab === 'irrigation' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>IRRIGATION SCHEDULE & TELEMETRY</span>
+                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Status: <strong>{selectedField.irrigationStatus}</strong></p>
+                <p style={{ margin: '4px 0 0 0', color: 'var(--color-primary-light)', fontWeight: 700 }}>Soil Tension: 24 kPa (Optimal Root Absorption)</p>
+              </div>
+            )}
+
+            {drawerTab === 'tasks' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>LINKED FIELD TASKS</span>
+                <div style={{ background: 'var(--bg-base)', padding: '8px 12px', borderRadius: '8px', color: 'var(--text-primary)', fontWeight: 600 }}>
+                  Fertilizer application scheduled for tomorrow AM
+                </div>
+              </div>
+            )}
+
+            {drawerTab === 'inputs' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>INPUT CONSUMPTION LOG</span>
+                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Applied 25 kg DAP Fertilizer on 2026-07-28</p>
+              </div>
+            )}
+
+            {drawerTab === 'yield' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>HARVEST YIELD FORECAST</span>
+                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Forecast Yield: <strong>180 Tons (4.0 T/ha)</strong></p>
+              </div>
+            )}
+
+            {drawerTab === 'scouting' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>AGRONOMIST SCOUTING REPORT</span>
+                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>No pest or disease infestation detected. Chlorophyll density optimal.</p>
+              </div>
+            )}
           </div>
         )}
       </DetailDrawer>
 
-      <ModalForm
+      {/* CREATE FIELD MODAL */}
+      <ModalShell
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Register New Field Sector Plot"
-        onSubmit={() => {
-          const nameEl = document.getElementById('field-name-input') as HTMLInputElement;
-          const sizeEl = document.getElementById('field-size-input') as HTMLInputElement;
-          const coordsEl = document.getElementById('field-coords-input') as HTMLInputElement;
-          const cropEl = document.getElementById('field-crop-input') as HTMLInputElement;
-          const stockEl = document.getElementById('field-stock-input') as HTMLInputElement;
-          const soilEl = document.getElementById('field-soil-input') as HTMLInputElement;
+        subtitle="Define land parcel boundaries and assign initial crop covers."
+        footer={
+          <>
+            <button onClick={() => setIsModalOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                const nameEl = document.getElementById('field-name-input') as HTMLInputElement;
+                const sizeEl = document.getElementById('field-size-input') as HTMLInputElement;
+                const coordsEl = document.getElementById('field-coords-input') as HTMLInputElement;
+                const cropEl = document.getElementById('field-crop-input') as HTMLInputElement;
 
-          const name = nameEl?.value || 'West Meadow Delta';
-          const size = sizeEl?.value || '30 Acres';
-          const coords = coordsEl?.value || '36.3210° E, 0.2850° S';
-          const crop = cropEl?.value || 'Pasture Grass';
-          const allocatedLivestock = stockEl?.value || '10 Heifers (Grazing)';
-          const soil = soilEl?.value || 'Loam (pH 6.6)';
-
-          const created: FieldPlot = {
-            id: `FLD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-            name,
-            size,
-            coords,
-            crop,
-            soil,
-            drainage: 'Optimal',
-            allocatedLivestock,
-            ndviScore: 0.92,
-            npk: { n: 105, p: 40, k: 80 }
-          };
-
-          setFieldList([created, ...fieldList]);
-          setIsModalOpen(false);
-          alert(`Field plot ${name} created with allocated livestock!`);
-        }}
-        submitLabel="Register Field Plot"
+                if (nameEl?.value) {
+                  const created: FieldPlot = {
+                    id: `FLD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+                    farmId: activeFarmId,
+                    name: nameEl.value,
+                    size: sizeEl?.value || '30 Acres',
+                    coords: coordsEl?.value || '36.3210° E, 0.2850° S',
+                    crop: cropEl?.value || 'Maize Hybrid',
+                    soil: 'Clay Loam (pH 6.5)',
+                    drainage: 'Optimal',
+                    allocatedLivestock: 'None',
+                    ndviScore: 0.88,
+                    npk: { n: 110, p: 40, k: 80 },
+                    plantingDate: '2026-05-01',
+                    expectedHarvest: '2026-09-01',
+                    assignedWorker: 'Timothy Kiprop',
+                    irrigationStatus: 'Drip Irrigation Active',
+                  };
+                  setFieldList([created, ...fieldList]);
+                }
+                setIsModalOpen(false);
+                alert('Field plot created!');
+              }}
+              style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Register Field Plot
+            </button>
+          </>
+        }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="field-name-input" label="Field Sector Name" placeholder="e.g. West Meadow - Delta" />
-          <Input id="field-size-input" label="Acreage Size" placeholder="30 Acres" />
+          <Input id="field-name-input" label="Field Sector Name" placeholder="e.g. West Meadow Delta" />
+          <Input id="field-size-input" label="Acreage Size" placeholder="30 Acres (12.1 ha)" />
           <Input id="field-coords-input" label="GPS Coordinates" placeholder="36.3210° E, 0.2850° S" />
-          <Input id="field-crop-input" label="Planned Crop / Pasture" placeholder="Maize / Pasture Grass" />
+          <Input id="field-crop-input" label="Planned Crop / Pasture" placeholder="Maize / Beans" />
           <Input id="field-stock-input" label="Allocated Livestock" placeholder="e.g. 15 Dairy Cattle" />
           <Input id="field-soil-input" label="Soil Profile & pH" placeholder="Loam Soil (pH 6.6)" />
-          <Input id="field-drainage-input" label="Drainage Rating" placeholder="Optimal / High" />
-          <Input id="field-water-input" label="Irrigation Source" placeholder="Drip Irrigation" />
         </div>
-      </ModalForm>
+      </ModalShell>
+
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={() => {
+          if (selectedField) {
+            setFieldList(prev => prev.filter(f => f.id !== selectedField.id));
+            setIsDrawerOpen(false);
+            alert(`Field parcel ${selectedField.name} removed.`);
+          }
+        }}
+        title="Remove Field Parcel?"
+        description="Are you sure you want to remove this field parcel from active geospatial tracking?"
+        confirmLabel="Remove Parcel"
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 .container {
   display: flex;
   min-height: 100vh;
-  background-color: var(--bg-base);
+  background:
+    linear-gradient(180deg, rgba(22, 163, 74, 0.035), transparent 260px),
+    var(--bg-base);
   color: var(--text-primary);
   width: 100%;
 }
@@ -16,9 +18,9 @@
 }
 
 .breadcrumbBarContainer {
-  padding: 12px 32px 4px 32px;
-  background-color: var(--bg-base);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 32px 6px;
+  background: color-mix(in srgb, var(--bg-base) 92%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 78%, transparent);
   flex-shrink: 0;
   z-index: 80;
 }
@@ -28,13 +30,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 18px;
-  background-color: var(--glass-bg);
+  width: min(100%, 1480px);
+  margin: 0 auto;
+  padding: 11px 16px;
+  background: linear-gradient(180deg, var(--bg-surface), color-mix(in srgb, var(--bg-surface) 90%, var(--bg-base)));
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: var(--shadow-xs);
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 86%, transparent);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
 }
 
 .breadcrumbs {
@@ -49,6 +53,9 @@
 .crumbLink {
   color: var(--text-muted);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   transition: color var(--duration-fast);
 }
 
@@ -59,6 +66,9 @@
 .crumbActive {
   color: var(--text-primary);
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .backBtn {
@@ -69,9 +79,9 @@
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-secondary);
-  background-color: var(--bg-base);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
   text-decoration: none;
   transition: all var(--duration-fast);
@@ -85,23 +95,33 @@
 }
 
 .pageContent {
-  padding: 24px 32px;
+  width: min(100%, 1480px);
+  margin: 0 auto;
+  padding: 32px 32px 40px;
   flex: 1;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
+  scrollbar-gutter: stable;
 }
 
 @media (max-width: 768px) {
   .breadcrumbBarContainer {
-    padding: 8px 12px 2px 12px;
+    padding: 8px 12px 2px;
   }
   .pageContent {
-    padding: 16px 12px;
+    padding: 16px 12px 28px;
     gap: 16px;
   }
   .breadcrumbBar {
     padding: 8px 12px;
+    border-radius: 12px;
+  }
+  .breadcrumbs {
+    min-width: 0;
+  }
+  .backBtn span {
+    display: none;
   }
 }

@@ -7,10 +7,13 @@ export function middleware(request: NextRequest) {
 
   // Paths that require authentication
   const isProtectedPath = pathname.startsWith('/dashboard') || 
+                          pathname.startsWith('/agricopilot') ||
                           pathname.startsWith('/farms') ||
+                          pathname.startsWith('/digitaltwin') ||
                           pathname.startsWith('/fields') ||
                           pathname.startsWith('/crops') ||
                           pathname.startsWith('/livestock') ||
+                          pathname.startsWith('/marketplace') ||
                           pathname.startsWith('/storage') ||
                           pathname.startsWith('/inventory') ||
                           pathname.startsWith('/finance') ||
@@ -21,7 +24,8 @@ export function middleware(request: NextRequest) {
                           pathname.startsWith('/reports') ||
                           pathname.startsWith('/alerts') ||
                           pathname.startsWith('/settings') ||
-                          pathname.startsWith('/profile');
+                          pathname.startsWith('/profile') ||
+                          pathname.startsWith('/register/wizard');
 
   // Paths that should not be accessed if logged in
   const isAuthPath = pathname === '/login' || pathname === '/register' || pathname === '/forgot-password';

@@ -2,6 +2,9 @@ import React from 'react';
 import { Inter, Manrope } from 'next/font/google';
 import '../styles/globals.css';
 import { AuthProvider } from '../hooks/useAuth';
+import { SubscriptionProvider } from '../hooks/useSubscription';
+import { OfflineSyncProvider } from '../hooks/useOfflineSync';
+import { EcosystemProvider } from '../hooks/useEcosystem';
 import AIAssistant from '../components/ai/AIAssistant';
 
 const inter = Inter({
@@ -25,7 +28,7 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: 'AgriSmart - Enterprise Farm Management System',
+  title: 'AgriFamm - Enterprise Farm Management & Intelligence System',
   description: 'Manage crops, livestock, warehouse storage, inventory, finances, employees, and analytics from a centralized intelligent dashboard.',
   icons: {
     icon: '/icon.svg',
@@ -39,11 +42,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${manrope.variable}`}>
       <body>
         <AuthProvider>
-          {children}
-          <AIAssistant />
+          <SubscriptionProvider>
+            <OfflineSyncProvider>
+              <EcosystemProvider>
+                {children}
+                <AIAssistant />
+              </EcosystemProvider>
+            </OfflineSyncProvider>
+          </SubscriptionProvider>
         </AuthProvider>
       </body>
     </html>
   );
 }
-

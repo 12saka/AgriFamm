@@ -48,23 +48,24 @@ const MOCK_FORECAST = Array.from({ length: 14 }).map((_, i) => {
   };
 });
 
-const COLUMNS = [
-  { key: 'date', label: 'Date', sortable: true },
-  { key: 'day', label: 'Day' },
-  { key: 'condition', label: 'Condition' },
-  { key: 'maxTemp', label: 'Max Temp (°C)' },
-  { key: 'minTemp', label: 'Min Temp (°C)' },
-  { key: 'rainAmount', label: 'Rain (mm)' },
-  { key: 'windSpeed', label: 'Wind (km/h)' },
-  { key: 'et0', label: 'ET0 Evap (mm)' },
+const COLUMNS: any[] = [
+  { id: 'date', label: 'Date', accessor: (row: any) => row.date, sortable: true },
+  { id: 'day', label: 'Day', accessor: (row: any) => row.day },
+  { id: 'condition', label: 'Condition', accessor: (row: any) => row.condition },
+  { id: 'maxTemp', label: 'Max Temp (°C)', accessor: (row: any) => `${row.maxTemp}°C` },
+  { id: 'minTemp', label: 'Min Temp (°C)', accessor: (row: any) => `${row.minTemp}°C` },
+  { id: 'rainAmount', label: 'Rain (mm)', accessor: (row: any) => `${row.rainAmount} mm` },
+  { id: 'windSpeed', label: 'Wind (km/h)', accessor: (row: any) => `${row.windSpeed} km/h` },
+  { id: 'et0', label: 'ET0 Evap (mm)', accessor: (row: any) => `${row.et0} mm` },
   {
-    key: 'sprayingSuitability',
+    id: 'sprayingSuitability',
     label: 'Spraying Window',
+    accessor: (row: any) => row.sprayingSuitability,
     render: (val: string) => {
-      let statusType: 'success' | 'warning' | 'error' | 'default' = 'default';
+      let statusType: 'success' | 'warning' | 'danger' | 'neutral' = 'neutral';
       if (val === 'Excellent') statusType = 'success';
       if (val === 'Fair') statusType = 'warning';
-      if (val === 'Poor') statusType = 'error';
+      if (val === 'Poor') statusType = 'danger';
       return <StatusBadge status={statusType} label={val} size="sm" />;
     }
   }
@@ -127,6 +128,15 @@ export default function WeatherPage() {
                 <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.7)', textTransform: 'uppercase' }}>GDD Accumulator</span>
                 <strong style={{ display: 'block', fontSize: '1.1rem' }}>1,420 GDD</strong>
               </div>
+            </div>
+          </div>
+
+          {/* AI Weather Natural Language Recommendation Banner */}
+          <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(5, 150, 105, 0.08) 100%)', border: '1px solid rgba(16, 185, 129, 0.35)', color: 'var(--text-primary)', padding: '16px 20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '14px', boxShadow: 'var(--shadow-sm)' }}>
+            <Zap className="text-emerald-500 shrink-0" size={26} />
+            <div style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+              <strong style={{ color: '#10B981', display: 'block', fontSize: '0.95rem', marginBottom: '2px' }}>AgriCoPilot Weather AI Recommendation:</strong>
+              There is a <strong>68% chance of rainfall</strong> over the next 3 days. <strong>Delay irrigation today. Planting maize tomorrow morning is recommended.</strong>
             </div>
           </div>
 
@@ -216,6 +226,25 @@ export default function WeatherPage() {
               ✓ Excellent soil dry-down condition for Combine Harvester operations over the next 48 hours.
             </div>
           </div>
+
+          <div style={{ background: 'var(--bg-surface)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)', gridColumn: 'span 2' }}>
+            <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: 'var(--text-primary)' }}>Chemical Spraying & Pest Risk Windows</h4>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '0 0 1rem 0' }}>Wind speed under 12 km/h + zero rain within 6 hrs window.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', fontSize: '0.85rem' }}>
+              <div style={{ padding: '10px', background: 'var(--bg-base)', borderRadius: '8px', borderLeft: '4px solid #22C55E' }}>
+                <strong style={{ display: 'block', color: 'var(--text-primary)' }}>Tomorrow 06:00 AM - 09:30 AM</strong>
+                <span style={{ color: '#22C55E', fontWeight: 600 }}>Optimal Window (Wind 6 km/h)</span>
+              </div>
+              <div style={{ padding: '10px', background: 'var(--bg-base)', borderRadius: '8px', borderLeft: '4px solid #F59E0B' }}>
+                <strong style={{ display: 'block', color: 'var(--text-primary)' }}>Tomorrow 12:00 PM - 04:00 PM</strong>
+                <span style={{ color: '#F59E0B', fontWeight: 600 }}>High Drift Risk (Wind 16 km/h)</span>
+              </div>
+              <div style={{ padding: '10px', background: 'var(--bg-base)', borderRadius: '8px', borderLeft: '4px solid #EF4444' }}>
+                <strong style={{ display: 'block', color: 'var(--text-primary)' }}>Thursday All Day</strong>
+                <span style={{ color: '#EF4444', fontWeight: 600 }}>Rain Washing Risk (Rain 18mm)</span>
+              </div>
+            </div>
+          </div>
         </div>
       )
     },
@@ -296,7 +325,7 @@ export default function WeatherPage() {
         />
       </div>
 
-      <TabWorkspace tabs={tabs} defaultTabId="overview" />
+      <TabWorkspace tabs={tabs} defaultTab="overview" />
 
       <DetailDrawer
         isOpen={isDrawerOpen}

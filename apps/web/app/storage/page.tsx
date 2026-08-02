@@ -39,18 +39,18 @@ export default function StoragePage() {
     setDrawerOpen(true);
   };
 
-  const columns = [
-    { key: 'id', title: 'Storage ID', sortable: true },
-    { key: 'unitType', title: 'Unit Type', sortable: true },
-    { key: 'commodity', title: 'Commodity', sortable: true },
-    { key: 'qty', title: 'Qty (MT)', sortable: true },
-    { key: 'moisture', title: 'Moisture %', sortable: true },
-    { key: 'grade', title: 'Grade' },
-    { key: 'status', title: 'Status', render: (val: string) => (
-      <StatusBadge status={val === 'Active' ? 'success' : val === 'Maintenance' ? 'warning' : val === 'Empty' ? 'neutral' : 'error'} label={val} />
+  const columns: any[] = [
+    { id: 'id', label: 'Storage ID', accessor: (item: any) => item.id, sortable: true },
+    { id: 'unitType', label: 'Unit Type', accessor: (item: any) => item.unitType, sortable: true },
+    { id: 'commodity', label: 'Commodity', accessor: (item: any) => item.commodity, sortable: true },
+    { id: 'qty', label: 'Qty (MT)', accessor: (item: any) => item.qty, sortable: true },
+    { id: 'moisture', label: 'Moisture %', accessor: (item: any) => item.moisture, sortable: true },
+    { id: 'grade', label: 'Grade', accessor: (item: any) => item.grade },
+    { id: 'status', label: 'Status', accessor: (item: any) => item.status, render: (val: string) => (
+      <StatusBadge status={val === 'Active' ? 'success' : val === 'Maintenance' ? 'warning' : val === 'Empty' ? 'neutral' : 'danger'} label={val} />
     )},
-    { key: 'pestRisk', title: 'Pest Risk', render: (val: string) => (
-      <StatusBadge status={val === 'High' ? 'error' : 'success'} label={val} />
+    { id: 'pestRisk', label: 'Pest Risk', accessor: (item: any) => item.pestRisk, render: (val: string) => (
+      <StatusBadge status={val === 'High' ? 'danger' : 'success'} label={val} />
     )}
   ];
 

@@ -8,17 +8,27 @@
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 1.5rem;
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabBarContainer::-webkit-scrollbar {
-  display: none;
+  height: 4px;
+}
+
+.tabBarContainer::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 2px;
 }
 
 .tabList {
   position: relative;
   display: inline-flex;
   gap: 1.5rem;
+  min-width: max-content;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .tabBtn {

@@ -39,7 +39,7 @@ export function TabWorkspace({ tabs, defaultTab }: TabWorkspaceProps) {
           {tabs.map((tab, index) => (
             <button
               key={tab.id}
-              ref={(el) => (tabsRef.current[index] = el)}
+              ref={(el) => { tabsRef.current[index] = el; }}
               role="tab"
               aria-selected={activeTab === tab.id}
               className={`${styles.tabBtn} ${activeTab === tab.id ? styles.active : ''}`}

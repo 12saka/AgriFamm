@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { Bell, AlertTriangle, CloudRain, Syringe, Settings, Check, Archive, Pin, Tractor, CreditCard } from 'lucide-react';
 import styles from './NotificationDropdown.module.css';
 
@@ -149,8 +150,12 @@ export const NotificationDropdown: React.FC = () => {
           </div>
 
           <div className={styles.footer}>
-            <span className={styles.footerLink}>View All Notifications</span>
-            <span className={styles.footerLink}><Settings size={16} /></span>
+            <Link href="/alerts" className={styles.footerLink} onClick={() => setIsOpen(false)}>
+              View All Notifications
+            </Link>
+            <Link href="/settings" className={styles.footerLink} onClick={() => setIsOpen(false)}>
+              <Settings size={16} />
+            </Link>
           </div>
         </div>
       )}

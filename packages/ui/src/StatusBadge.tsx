@@ -1,7 +1,7 @@
 import React from 'react';
 import styles from './StatusBadge.module.css';
 
-export type StatusVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary';
+export type StatusVariant = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'primary' | 'error' | 'default';
 export type StatusSize = 'sm' | 'md';
 
 export interface StatusBadgeProps {

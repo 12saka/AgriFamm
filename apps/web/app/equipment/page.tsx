@@ -1,31 +1,28 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  Tractor,
-  Download,
-  Plus,
-  Filter,
-  Wrench,
-  Fuel,
-  ShieldAlert,
-  TrendingDown,
-  Image as ImageIcon,
-  Camera
-} from 'lucide-react';
-import {
-  KPICard,
-  TabWorkspace,
-  DataTable,
-  DetailDrawer,
-  StatusBadge,
-  ModalForm,
-  ProgressGauge
-} from '@farmerp/ui';
+import { Tractor, Download, Plus, Wrench, Fuel, ShieldAlert, TrendingDown, Clock, Camera, Trash2, Calendar, User, FileText, CheckCircle2 } from 'lucide-react';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, ProgressGauge, Input } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields } from '../../components/page';
 import styles from './equipment.module.css';
 
-// Initial Mock Data
-const INITIAL_EQUIPMENT = Array.from({ length: 24 }).map((_, i) => ({
+interface EquipmentItem {
+  id: string;
+  name: string;
+  modelYear: number;
+  serialNumber: string;
+  category: string;
+  status: string;
+  currentHours: number;
+  fuelLevel: number;
+  assignedOperator: string;
+  gpsLocation: string;
+  lastService: string;
+  insuranceExpiry: string;
+  photoUrl: string | null;
+}
+
+const INITIAL_EQUIPMENT: EquipmentItem[] = Array.from({ length: 24 }).map((_, i) => ({
   id: `EQ-${1000 + i}`,
   name: i % 3 === 0 ? 'John Deere 8R Tractor' : i % 3 === 1 ? 'Case IH Axial-Flow Harvester' : 'Kubota M7 Utility Tractor',
   modelYear: 2020 + (i % 4),
@@ -35,400 +32,338 @@ const INITIAL_EQUIPMENT = Array.from({ length: 24 }).map((_, i) => ({
   currentHours: 1500 + i * 150,
   fuelLevel: 10 + (i % 10) * 10,
   assignedOperator: i % 2 === 0 ? 'John Smith' : 'Sarah Connor',
-  gpsLocation: `Lat: ${40 + (i * 0.01)}, Lon: ${-90 - (i * 0.01)}`,
-  lastService: '2025-11-10',
-  insuranceExpiry: '2026-12-01',
-  photoUrl: null
+  gpsLocation: `0.5143° N, 35.2698° E (Sector ${i + 1})`,
+  lastService: '2026-05-10',
+  insuranceExpiry: '2027-12-01',
+  photoUrl: null,
 }));
-
-const COLUMNS = [
-  { key: 'id', label: 'Equipment ID', sortable: true },
-  { key: 'name', label: 'Asset Name', sortable: true },
-  { key: 'category', label: 'Category', sortable: true },
-  {
-    key: 'status',
-    label: 'Status',
-    render: (val: string) => {
-      let statusType: 'success' | 'warning' | 'error' | 'default' = 'default';
-      if (val === 'Operational') statusType = 'success';
-      if (val === 'Service Due') statusType = 'warning';
-      if (val === 'Repair Needed') statusType = 'error';
-      return <StatusBadge status={statusType} label={val} size="sm" withDot />;
-    }
-  },
-  { key: 'currentHours', label: 'Hours', sortable: true },
-  {
-    key: 'fuelLevel',
-    label: 'Fuel %',
-    render: (val: number) => <ProgressGauge value={val} size="sm" showPercentage />
-  },
-  { key: 'assignedOperator', label: 'Operator' }
-];
 
 export default function EquipmentPage() {
   const [fleetList, setFleetList] = useState(INITIAL_EQUIPMENT);
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'service' | 'fuel' | 'operator'>('overview');
 
-  // Form State
-  const [newAsset, setNewAsset] = useState({
-    name: '',
-    category: 'Tractors',
-    modelYear: '2024',
-    serialNumber: '',
-    currentHours: '120',
-    fuelLevel: '85',
-    assignedOperator: 'John Smith',
-    insuranceExpiry: '2026-12-31',
-    photoUrl: null as string | null
+  const filteredFleet = fleetList.filter(item => {
+    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCat = categoryFilter === 'All' || item.category === categoryFilter;
+    return matchesSearch && matchesCat;
   });
 
   const handleViewDetails = (row: any) => {
     setSelectedRow(row);
     setDrawerOpen(true);
+    setDrawerTab('overview');
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setNewAsset(prev => ({ ...prev, photoUrl: reader.result as string }));
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+  const columns: any[] = [
+    { id: 'id', label: 'Asset ID', accessor: (row: any) => row.id, sortable: true },
+    { id: 'name', label: 'Machine / Vehicle Name', accessor: (row: any) => row.name, sortable: true },
+    { id: 'category', label: 'Category', accessor: (row: any) => row.category, sortable: true },
+    {
+      id: 'status',
+      label: 'Status',
+      accessor: (row: any) => row.status,
+      render: (val: string) => {
+        let statusType: 'success' | 'warning' | 'danger' | 'neutral' = 'neutral';
+        if (val === 'Operational') statusType = 'success';
+        if (val === 'Service Due') statusType = 'warning';
+        if (val === 'Repair Needed') statusType = 'danger';
+        return <StatusBadge status={statusType} label={val} size="sm" withDot />;
+      },
+    },
+    { id: 'currentHours', label: 'Engine Hours', accessor: (row: any) => `${row.currentHours} hrs`, sortable: true },
+    {
+      id: 'fuelLevel',
+      label: 'Fuel Tank',
+      accessor: (row: any) => row.fuelLevel,
+      render: (val: number) => <ProgressGauge value={val} size="sm" showPercentage />,
+    },
+    { id: 'assignedOperator', label: 'Assigned Operator', accessor: (row: any) => row.assignedOperator },
+  ];
 
-  const handleSaveAsset = () => {
-    if (!newAsset.name) {
-      alert('Please enter equipment asset name');
-      return;
-    }
-    const created = {
-      id: `EQ-${1000 + fleetList.length}`,
-      name: newAsset.name,
-      modelYear: parseInt(newAsset.modelYear) || 2024,
-      serialNumber: newAsset.serialNumber || `SN-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
-      category: newAsset.category,
-      status: 'Operational',
-      currentHours: parseInt(newAsset.currentHours) || 0,
-      fuelLevel: parseInt(newAsset.fuelLevel) || 100,
-      assignedOperator: newAsset.assignedOperator,
-      gpsLocation: 'Lat: -0.283, Lon: 36.066 (North Sector)',
-      lastService: new Date().toISOString().split('T')[0],
-      insuranceExpiry: newAsset.insuranceExpiry,
-      photoUrl: newAsset.photoUrl
-    };
-    setFleetList([created, ...fleetList]);
-    setModalOpen(false);
-    alert(`Asset ${newAsset.name} added to fleet registry!`);
-    setNewAsset({
-      name: '',
-      category: 'Tractors',
-      modelYear: '2024',
-      serialNumber: '',
-      currentHours: '120',
-      fuelLevel: '85',
-      assignedOperator: 'John Smith',
-      insuranceExpiry: '2026-12-31',
-      photoUrl: null
-    });
-  };
-
-  const tabs = [
+  const mainTabs = [
     {
       id: 'all',
-      label: 'All Fleet Assets',
-      icon: <Tractor size={18} />,
-      badge: fleetList.length,
+      label: 'All Active Fleet Assets',
+      icon: <Tractor size={16} />,
+      badge: filteredFleet.length,
+      content: (
+        <DataStateWrapper isEmpty={filteredFleet.length === 0} emptyTitle="No equipment assets found">
+          <DataTable
+            columns={columns}
+            data={filteredFleet}
+            searchable={false}
+            onViewDetails={handleViewDetails}
+            pageSize={10}
+          />
+        </DataStateWrapper>
+      ),
+    },
+    {
+      id: 'service',
+      label: 'Service Due & Maintenance',
+      icon: <Wrench size={16} />,
+      badge: fleetList.filter(f => f.status === 'Service Due' || f.status === 'Repair Needed').length,
       content: (
         <DataTable
-          columns={COLUMNS}
-          data={fleetList}
-          searchable
-          selectable
-          pageSize={10}
+          columns={columns}
+          data={fleetList.filter(f => f.status === 'Service Due' || f.status === 'Repair Needed')}
+          searchable={false}
           onViewDetails={handleViewDetails}
-          expandedContent={(row) => (
-            <div style={{ padding: '1rem', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem', fontSize: '0.875rem' }}>
-                <p><strong>Model Year:</strong> {row.modelYear}</p>
-                <p><strong>Serial #:</strong> {row.serialNumber}</p>
-                <p><strong>Last Service:</strong> {row.lastService}</p>
-                <p><strong>Insurance Expiry:</strong> {row.insuranceExpiry}</p>
-                <p><strong>GPS Location:</strong> {row.gpsLocation}</p>
-              </div>
-            </div>
-          )}
+          pageSize={10}
         />
-      )
+      ),
     },
-    {
-      id: 'maintenance',
-      label: 'Maintenance & Service Log',
-      icon: <Wrench size={18} />,
-      content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Work Orders, Oil change schedules, and technician service logs.
-        </div>
-      )
-    },
-    {
-      id: 'fuel',
-      label: 'Fuel & Telemetry',
-      icon: <Fuel size={18} />,
-      content: (
-        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Fuel consumption logs per machine, engine load telemetry, GPS tracking.
-        </div>
-      )
-    }
   ];
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Equipment & Fleet Assets</h1>
-          <p className={styles.subtitle}>Track farm machinery, maintenance schedules, and fuel utilization.</p>
-        </div>
-        <div className={styles.actions}>
-          <button className={styles.actionBtn}>
-            <Filter size={16} /> Filter
-          </button>
-          <button className={styles.actionBtn}>
-            <Download size={16} /> Export CSV
-          </button>
-          <button className={`${styles.actionBtn} ${styles.primaryBtn}`} onClick={() => setModalOpen(true)}>
-            <Plus size={16} /> Add Equipment Asset
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title="Equipment & Fleet Registry"
+        subtitle="Manage machinery telemetry, fuel logs, preventive service schedules, and operator assignments."
+        primaryAction={{
+          label: 'Register New Asset',
+          icon: <Plus size={16} />,
+          onClick: () => setModalOpen(true),
+        }}
+        secondaryActions={[
+          {
+            label: 'Export Fleet Logs',
+            icon: <Download size={16} />,
+            onClick: () => alert('Exporting fleet logs...'),
+          },
+        ]}
+      />
 
-      <div className={styles.kpiGrid}>
-        <KPICard
-          title="Total Fleet Assets"
-          value={fleetList.length}
-          icon={<Tractor size={20} />}
-        />
-        <KPICard
-          title="Operational Units"
-          value={fleetList.filter(e => e.status === 'Operational').length}
-          icon={<Tractor size={20} />}
-        />
-        <KPICard
-          title="In Maintenance"
-          value={fleetList.filter(e => e.status === 'Service Due' || e.status === 'Repair Needed').length}
-          icon={<Wrench size={20} />}
-        />
-        <KPICard
-          title="Fleet Value"
-          value="$845,000"
-          icon={<Download size={20} />}
-        />
-        <KPICard
-          title="Monthly Fuel"
-          value="$12,400"
-          icon={<Fuel size={20} />}
-          trend={{ value: '-4%', isPositive: true }}
-        />
-      </div>
+      <KpiGrid columns={5}>
+        <KPICard title="Total Assets" value={`${fleetList.length} Units`} icon={<Tractor size={20} />} trend={{ value: 2, label: 'New Added', isPositive: true }} />
+        <KPICard title="Operational Fleet" value={`${fleetList.filter(f => f.status === 'Operational').length} Active`} icon={<Tractor size={20} />} trend={{ value: 92, label: 'Uptime %', isPositive: true }} />
+        <KPICard title="Service Required" value={`${fleetList.filter(f => f.status === 'Service Due').length} Units`} icon={<Wrench size={20} />} trend={{ value: 1, label: 'Pending', isPositive: false }} />
+        <KPICard title="Avg Fuel Level" value="68%" icon={<Fuel size={20} />} trend={{ value: 4, label: 'Refueled Today', isPositive: true }} />
+        <KPICard title="Active Repairs" value={`${fleetList.filter(f => f.status === 'Repair Needed').length} Machines`} icon={<ShieldAlert size={20} />} trend={{ value: 0, label: 'No critical stops', isPositive: true }} />
+      </KpiGrid>
 
-      <TabWorkspace tabs={tabs} defaultTabId="all" />
+      <PageToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search machine name or serial #..."
+        filters={[
+          {
+            id: 'category',
+            label: 'Category',
+            value: categoryFilter,
+            onChange: setCategoryFilter,
+            options: [
+              { value: 'All', label: 'All Fleet Categories' },
+              { value: 'Tractors', label: 'Tractors' },
+              { value: 'Harvesters', label: 'Harvesters' },
+              { value: 'Sprayers', label: 'Sprayers' },
+              { value: 'Irrigation Pumps', label: 'Irrigation Pumps' },
+            ],
+          },
+        ]}
+      />
 
+      <TabWorkspace tabs={mainTabs} />
+
+      {/* RICH STRUCTURED DETAIL DRAWER */}
       <DetailDrawer
         isOpen={isDrawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title="Equipment Profile Card"
-        footer={<button className={`${styles.actionBtn} ${styles.primaryBtn}`} style={{width:'100%', justifyContent:'center'}}>Schedule Maintenance</button>}
+        title={selectedRow ? selectedRow.name : 'Asset Detail Profile'}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+            <button
+              onClick={() => setDeleteConfirmOpen(true)}
+              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              <Trash2 size={14} /> Retire Asset
+            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
+                Close
+              </button>
+              <button onClick={() => alert('Log Maintenance recorded')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+                Schedule Service
+              </button>
+            </div>
+          </div>
+        }
       >
         {selectedRow && (
-          <div className={styles.drawerContent}>
-            <div className={styles.imagePlaceholder} style={{ background: 'var(--bg-active)', overflow: 'hidden', height: '140px', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              {selectedRow.photoUrl ? (
-                <img src={selectedRow.photoUrl} alt="Asset" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <Tractor size={48} style={{ color: 'var(--color-primary)' }} />
-              )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {/* Header Card */}
+            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>ID: {selectedRow.id}</span>
+                <StatusBadge status={selectedRow.status === 'Operational' ? 'success' : selectedRow.status === 'Service Due' ? 'warning' : 'danger'} label={selectedRow.status} />
+              </div>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', color: 'var(--text-primary)', fontWeight: 800 }}>{selectedRow.name}</h3>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{selectedRow.category} • Serial {selectedRow.serialNumber}</p>
             </div>
 
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Asset Name</span>
-                <span className={styles.drawerValue}>{selectedRow.name}</span>
+            {/* KPI 2x2 Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Engine Hours</span>
+                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedRow.currentHours} hrs</strong>
               </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Equipment ID</span>
-                <span className={styles.drawerValue}>{selectedRow.id}</span>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Fuel Level</span>
+                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--color-primary-light)', marginTop: '2px' }}>{selectedRow.fuelLevel}% Tank</strong>
               </div>
-            </div>
-
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Category</span>
-                <span className={styles.drawerValue}>{selectedRow.category}</span>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Last Service Date</span>
+                <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedRow.lastService}</strong>
               </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Model Year</span>
-                <span className={styles.drawerValue}>{selectedRow.modelYear}</span>
-              </div>
-            </div>
-
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Serial Number</span>
-                <span className={styles.drawerValue}>{selectedRow.serialNumber}</span>
-              </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Current Operating Hours</span>
-                <span className={styles.drawerValue}>{selectedRow.currentHours} hrs</span>
+              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Assigned Operator</span>
+                <strong style={{ display: 'block', fontSize: '0.95rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedRow.assignedOperator}</strong>
               </div>
             </div>
 
-            <div className={styles.drawerRow}>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Assigned Operator</span>
-                <span className={styles.drawerValue}>{selectedRow.assignedOperator}</span>
-              </div>
-              <div className={styles.drawerSection}>
-                <span className={styles.drawerLabel}>Insurance Expiry</span>
-                <span className={styles.drawerValue}>{selectedRow.insuranceExpiry}</span>
-              </div>
+            {/* Drawer Sub-Tabs */}
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
+              {(['overview', 'service', 'fuel', 'operator'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setDrawerTab(tab)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    border: 'none',
+                    background: drawerTab === tab ? 'var(--color-primary)' : 'transparent',
+                    color: drawerTab === tab ? 'white' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {tab}
+                </button>
+              ))}
             </div>
 
-            <div className={styles.drawerSection}>
-              <span className={styles.drawerLabel}>GPS Telemetry Location</span>
-              <span className={styles.drawerValue}>{selectedRow.gpsLocation}</span>
-            </div>
+            {drawerTab === 'overview' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Model Year:</span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{selectedRow.modelYear}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>GPS Coordinates:</span>
+                  <strong style={{ color: 'var(--text-primary)' }}>{selectedRow.gpsLocation}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Insurance Expiry:</span>
+                  <strong style={{ color: 'var(--color-primary-light)' }}>{selectedRow.insuranceExpiry}</strong>
+                </div>
+              </div>
+            )}
+
+            {drawerTab === 'service' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>PREVENTIVE MAINTENANCE LOG</span>
+                {[
+                  { date: '2026-05-10', desc: '500-Hour Hydraulic Oil & Filter Replacement', mech: 'Eldoret AgriTech Workshop' },
+                  { date: '2026-02-14', desc: 'Tire Pressure & Field GPS Calibration', mech: 'In-House Fleet Mechanic' },
+                ].map((s, idx) => (
+                  <div key={idx} style={{ background: 'var(--bg-base)', padding: '10px', borderRadius: '8px', borderLeft: '3px solid var(--color-primary)', fontSize: '0.8rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{s.desc}</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>{s.date} • Mechanic: {s.mech}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {drawerTab === 'fuel' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>FUEL TELEMETRY LOG</span>
+                <p style={{ margin: '6px 0', color: 'var(--text-primary)' }}>Average Consumption: <strong>14.2 L / hour</strong></p>
+                <p style={{ margin: '0 0 10px 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Last Refueled: 45 Liters Diesel (Yesterday 04:00 PM)</p>
+              </div>
+            )}
+
+            {drawerTab === 'operator' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <strong style={{ color: 'var(--text-primary)', display: 'block' }}>Primary Operator: {selectedRow.assignedOperator}</strong>
+                <p style={{ margin: '4px 0 0 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Certified Heavy Machine Operator (License KE-9941)</p>
+              </div>
+            )}
           </div>
         )}
       </DetailDrawer>
 
-      <ModalForm
+      {/* CONTEXT-AWARE SMART CREATE DRAWER */}
+      <CreateDrawer
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add New Equipment Asset"
-        onSubmit={handleSaveAsset}
-        submitLabel="Register Fleet Asset"
+        title="Register Equipment Asset"
+        subtitle="Add tractors, harvesters, seeders, or irrigation pumps to active fleet tracking."
+        onSubmit={() => {
+          setModalOpen(false);
+          alert('Equipment asset registered with context auto-fill!');
+        }}
+        submitLabel="Register Asset"
       >
-        <p style={{marginBottom: '1rem', color: 'var(--text-secondary)', fontSize: '0.875rem'}}>
-          Fill out complete asset onboarding credentials to add equipment to your fleet registry.
-        </p>
+        <ContextChips
+          items={[
+            { label: 'Farm Estate', value: 'Malibu HQ Estate' },
+            { label: 'Fleet Hub', value: 'Central Machinery Shed 1' },
+            { label: 'Registered By', value: 'Timothy K. (Owner)' },
+          ]}
+        />
 
-        <div style={{display:'flex', flexDirection:'column', gap:'1rem', maxHeight: '60vh', overflowY: 'auto', paddingRight: '4px'}}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <div style={{ width: '56px', height: '56px', borderRadius: '12px', background: 'var(--bg-active)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-              {newAsset.photoUrl ? (
-                <img src={newAsset.photoUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <Tractor size={24} style={{ color: 'var(--text-muted)' }} />
-              )}
-            </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 12px', background: 'var(--bg-base)', border: '1px solid var(--border-subtle)', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600 }}>
-              <Camera size={14} /> Upload Machinery Photo
-              <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} />
-            </label>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Asset Name *</label>
-              <input 
-                type="text" 
-                placeholder="e.g. John Deere 8R Tractor" 
-                value={newAsset.name} 
-                onChange={(e) => setNewAsset({...newAsset, name: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Equipment Category</label>
-              <select 
-                value={newAsset.category} 
-                onChange={(e) => setNewAsset({...newAsset, category: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}}
-              >
-                <option>Tractors</option>
-                <option>Harvesters</option>
-                <option>Sprayers</option>
-                <option>Irrigation Pumps</option>
-                <option>Drones</option>
-                <option>Trailers</option>
-                <option>Vehicles</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Model Year</label>
-              <input 
-                type="text" 
-                placeholder="2024" 
-                value={newAsset.modelYear} 
-                onChange={(e) => setNewAsset({...newAsset, modelYear: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Serial Number / VIN</label>
-              <input 
-                type="text" 
-                placeholder="SN-984021A" 
-                value={newAsset.serialNumber} 
-                onChange={(e) => setNewAsset({...newAsset, serialNumber: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Operating Hours</label>
-              <input 
-                type="number" 
-                placeholder="120" 
-                value={newAsset.currentHours} 
-                onChange={(e) => setNewAsset({...newAsset, currentHours: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Fuel Tank Level (%)</label>
-              <input 
-                type="number" 
-                placeholder="85" 
-                value={newAsset.fuelLevel} 
-                onChange={(e) => setNewAsset({...newAsset, fuelLevel: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Assigned Operator</label>
-              <input 
-                type="text" 
-                placeholder="e.g. John Smith" 
-                value={newAsset.assignedOperator} 
-                onChange={(e) => setNewAsset({...newAsset, assignedOperator: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-            <div>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Insurance Expiry Date</label>
-              <input 
-                type="date" 
-                value={newAsset.insuranceExpiry} 
-                onChange={(e) => setNewAsset({...newAsset, insuranceExpiry: e.target.value})}
-                style={{width: '100%', padding:'0.6rem', borderRadius:'6px', border:'1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)'}} 
-              />
-            </div>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <Input id="eq-name" label="Asset / Machine Name" placeholder="e.g. John Deere 8R Tractor #T-04" />
+          <Input id="eq-op" label="Assigned Heavy Operator" placeholder="e.g. John Smith (Driver #1)" />
         </div>
-      </ModalForm>
+
+        <SmartSelect
+          id="eq-cat-select"
+          label="Equipment Category"
+          value="Tractors"
+          onChange={() => {}}
+          options={[
+            { value: 'Tractors', label: 'Tractors & Heavy Tillage', metaText: 'Diesel 240 HP' },
+            { value: 'Harvesters', label: 'Combine Harvesters & Pickers', metaText: 'Grain header' },
+            { value: 'Implements', label: 'Ploughs, Disc Harrows & Seeders', metaText: '3-Point Hitch' },
+            { value: 'Irrigation', label: 'Mobile Pumps & Hose Reels', metaText: '42 kWh Engine' },
+          ]}
+        />
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <AutoField label="Initial Engine Hours" value="1,650 hrs" highlight />
+          <AutoField label="Service Interval Target" value="Every 250 Engine Hours" />
+        </div>
+
+        <AdvancedFields title="Serial Number, Fuel Capacity & Overrides">
+          <Input id="eq-serial" label="Serial Number / VIN" placeholder="e.g. SN-8849201" />
+          <Input id="eq-year" label="Model Manufacture Year" placeholder="2024" />
+          <Input id="eq-fuel" label="Fuel Tank Capacity (Liters)" placeholder="350 Liters" />
+        </AdvancedFields>
+      </CreateDrawer>
+
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={() => {
+          if (selectedRow) {
+            setFleetList(prev => prev.filter(f => f.id !== selectedRow.id));
+            setDrawerOpen(false);
+            alert(`Asset ${selectedRow.name} retired.`);
+          }
+        }}
+        title="Retire Equipment Asset?"
+        description="Are you sure you want to retire this equipment asset from active operational tracking?"
+        confirmLabel="Retire Asset"
+      />
     </div>
   );
 }

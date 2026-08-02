@@ -434,19 +434,19 @@ export default function LandingPage() {
           </div>
           
           <h1 className={styles.heroTitle}>
-            Manage Your Farm Smarter with <span className={styles.highlightText}>One Intelligent Platform</span>
+            Manage Your Farm Smarter with <span className={styles.highlightText}>AgriSmart Intelligence</span>
           </h1>
           
           <p className={styles.heroDesc}>
-            Digitize your agricultural operations. AgriFamm enables farmers, cooperatives, agribusinesses, and commercial farms to monitor crops, track livestock health, manage inventories, audit finances, and coordinate crew tasks from a single secure cloud dashboard.
+            Transform your agricultural enterprise with real-time GPS land mapping, automated crop & livestock tracking, smart inventory silos, IoT weather telemetry, and AI-powered yield insights from one seamless cloud dashboard.
           </p>
 
           <div className={styles.heroActions}>
-            <Link href="/register" className={styles.heroPrimaryBtn}>
-              Start Free Trial <ArrowRight className="w-4 h-4 ml-2" />
+            <Link href="/dashboard" className={styles.heroPrimaryBtn}>
+              Launch Dashboard <ArrowRight className="w-4 h-4 ml-2" />
             </Link>
-            <a href="#pricing" className={styles.heroSecondaryBtn}>Request a Demo</a>
-            <a href="#dashboard-preview" className={styles.heroOutlineBtn}>Watch Overview</a>
+            <Link href="/farms" className={styles.heroSecondaryBtn}>Explore Farm Maps</Link>
+            <a href="#features" className={styles.heroOutlineBtn}>View All Features</a>
           </div>
 
           {/* Key Trust Metrics */}

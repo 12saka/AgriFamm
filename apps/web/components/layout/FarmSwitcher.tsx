@@ -25,6 +25,11 @@ export const FarmSwitcher: React.FC = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedId = localStorage.getItem('agrifamm_active_farm_id');
+      if (savedId) setActiveFarmId(savedId);
+    }
+
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
@@ -33,6 +38,17 @@ export const FarmSwitcher: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleSelectFarm = (farm: Farm) => {
+    setActiveFarmId(farm.id);
+    setIsOpen(false);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('agrifamm_active_farm_id', farm.id);
+      localStorage.setItem('agrifamm_farm_name', farm.name);
+      localStorage.setItem('agrifamm_location', farm.location);
+      window.dispatchEvent(new CustomEvent('agrifamm_farm_changed', { detail: farm }));
+    }
+  };
 
   const activeFarm = mockFarms.find(f => f.id === activeFarmId);
   const filteredFarms = mockFarms.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -67,10 +83,7 @@ export const FarmSwitcher: React.FC = () => {
               <div 
                 key={farm.id}
                 className={`${styles.item} ${farm.id === activeFarmId ? styles.active : ''}`}
-                onClick={() => {
-                  setActiveFarmId(farm.id);
-                  setIsOpen(false);
-                }}
+                onClick={() => handleSelectFarm(farm)}
               >
                 <div className={styles.itemIcon}>
                   <Building size={16} />

@@ -6,37 +6,24 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Home } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { UpgradeModal } from '../subscription/UpgradeModal';
+import { AgriCoPilotWidget } from '../agricopilot/AgriCoPilotWidget';
+import { getRouteByPath } from '../../config/routes';
 import styles from './AppLayout.module.css';
-
-const pageTitles: Record<string, string> = {
-  '/dashboard': 'Executive Cockpit',
-  '/farms': 'Farms Overview',
-  '/fields': 'Fields & Land Mapping',
-  '/crops': 'Crops & Agronomy',
-  '/livestock': 'Livestock Registry',
-  '/storage': 'Storage & Silos',
-  '/inventory': 'Inventory & Inputs',
-  '/finance': 'Finance & Cost Centers',
-  '/equipment': 'Equipment & Fleet',
-  '/workforce': 'Workforce & HR',
-  '/tasks': 'Tasks & Calendar',
-  '/weather': 'Weather & Telemetry',
-  '/reports': 'Reports & Analytics',
-  '/alerts': 'Alerts & Command Center',
-  '/settings': 'Enterprise Settings',
-  '/profile': 'User Profile'
-};
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
-  const currentTitle = pageTitles[pathname] || 'Operational Workspace';
+  const routeConfig = getRouteByPath(pathname);
+  const currentTitle = routeConfig?.name || 'Operational Workspace';
   const isDashboard = pathname === '/dashboard';
 
   return (
     <div className={styles.container}>
+      <UpgradeModal />
+      <AgriCoPilotWidget />
       <Sidebar 
         isOpen={isMobileSidebarOpen} 
         onClose={() => setIsMobileSidebarOpen(false)} 

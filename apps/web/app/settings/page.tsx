@@ -4,11 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { 
   Settings as SettingsIcon, Shield, Users, Bell, Cloud, 
   CreditCard, HardDrive, FileText, Layout, Key, Globe, 
-  Lock, CheckCircle2, AlertTriangle, RefreshCw, Download, Plus, Mail
+  Lock, CheckCircle2, AlertTriangle, RefreshCw, Download, Plus, Mail, Edit3
 } from 'lucide-react';
 import { 
   TabWorkspace, DataTable, ModalForm, StatusBadge 
 } from '@farmerp/ui';
+import { PageHeader } from '../../components/page';
 import styles from './settings.module.css';
 
 export default function SettingsPage() {
@@ -50,15 +51,16 @@ export default function SettingsPage() {
     { id: 'USR-105', name: 'John Doe', role: 'Field Operations Worker', email: 'johndoe@agrifamm.local', status: 'Active', lastActive: '3 days ago' },
   ];
 
-  const userColumns = [
-    { key: 'name', label: 'Member Name', sortable: true },
-    { key: 'email', label: 'Email Address' },
-    { key: 'role', label: 'Role & Scope', sortable: true },
-    { key: 'lastActive', label: 'Last Activity' },
+  const userColumns: any[] = [
+    { id: 'name', label: 'Member Name', accessor: (row: any) => row.name, sortable: true },
+    { id: 'email', label: 'Email Address', accessor: (row: any) => row.email },
+    { id: 'role', label: 'Role & Scope', accessor: (row: any) => row.role, sortable: true },
+    { id: 'lastActive', label: 'Last Activity', accessor: (row: any) => row.lastActive },
     { 
-      key: 'status', 
+      id: 'status', 
       label: 'Status',
-      render: (val: string) => <StatusBadge status={val === 'Active' ? 'success' : 'default'} label={val} size="sm" />
+      accessor: (row: any) => row.status,
+      render: (val: string) => <StatusBadge status={val === 'Active' ? 'success' : 'neutral'} label={val} size="sm" />
     },
   ];
 
@@ -69,13 +71,15 @@ export default function SettingsPage() {
     { id: 'LOG-937', timestamp: '2026-07-22 02:10 PM', user: 'Dr. Michael Brown', action: 'Logged Livestock Vaccination Entry', module: 'Livestock', ip: '102.89.42.24' },
   ];
 
-  const auditColumns = [
-    { key: 'timestamp', label: 'Timestamp' },
-    { key: 'user', label: 'User Member' },
-    { key: 'action', label: 'Action Performed' },
-    { key: 'module', label: 'Module' },
-    { key: 'ip', label: 'IP Address' },
+  const auditColumns: any[] = [
+    { id: 'timestamp', label: 'Timestamp', accessor: (row: any) => row.timestamp },
+    { id: 'user', label: 'User Member', accessor: (row: any) => row.user },
+    { id: 'action', label: 'Action Performed', accessor: (row: any) => row.action },
+    { id: 'module', label: 'Module', accessor: (row: any) => row.module },
+    { id: 'ip', label: 'IP Address', accessor: (row: any) => row.ip },
   ];
+
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
 
   const tabs = [
     {
@@ -89,50 +93,63 @@ export default function SettingsPage() {
               <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Enterprise Farm Identity</h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>Configure official farm registry credentials, acreage, and location boundaries.</p>
             </div>
-            <button onClick={handleSaveFarmDetails} className={`${styles.actionButton} ${styles.primaryAction}`}>
-              Save Farm Details
-            </button>
+            <div>
+              {!isEditingProfile ? (
+                <button onClick={() => setIsEditingProfile(true)} className={`${styles.actionButton} ${styles.primaryAction}`}>
+                  <Edit3 size={16} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '6px' }} /> Edit Farm Details
+                </button>
+              ) : (
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={() => setIsEditingProfile(false)} className={styles.actionButton}>
+                    Cancel
+                  </button>
+                  <button onClick={() => { handleSaveFarmDetails(); setIsEditingProfile(false); }} className={`${styles.actionButton} ${styles.primaryAction}`}>
+                    Save Farm Details
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
             <div className={styles.formGroup}>
               <label>Official Farm Name</label>
-              <input type="text" value={farmName} onChange={(e) => setFarmName(e.target.value)} />
+              <input type="text" value={farmName} disabled={!isEditingProfile} onChange={(e) => setFarmName(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Government Registration #</label>
-              <input type="text" value={regNumber} onChange={(e) => setRegNumber(e.target.value)} />
+              <input type="text" value={regNumber} disabled={!isEditingProfile} onChange={(e) => setRegNumber(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Total Land Area (Hectares)</label>
-              <input type="number" step="0.1" value={farmHectares} onChange={(e) => setFarmHectares(e.target.value)} />
+              <input type="number" step="0.1" value={farmHectares} disabled={!isEditingProfile} onChange={(e) => setFarmHectares(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Region & Headquarters Location</label>
-              <input type="text" value={farmLocation} onChange={(e) => setFarmLocation(e.target.value)} />
+              <input type="text" value={farmLocation} disabled={!isEditingProfile} onChange={(e) => setFarmLocation(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>GPS Center Coordinates</label>
-              <input type="text" value={gpsCoords} onChange={(e) => setGpsCoords(e.target.value)} />
+              <input type="text" value={gpsCoords} disabled={!isEditingProfile} onChange={(e) => setGpsCoords(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Dominant Soil Profile</label>
-              <input type="text" value={soilType} onChange={(e) => setSoilType(e.target.value)} />
+              <input type="text" value={soilType} disabled={!isEditingProfile} onChange={(e) => setSoilType(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Primary Irrigation Water Source</label>
-              <input type="text" value={waterSource} onChange={(e) => setWaterSource(e.target.value)} />
+              <input type="text" value={waterSource} disabled={!isEditingProfile} onChange={(e) => setWaterSource(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
 
             <div className={styles.formGroup}>
               <label>Agro-Ecological Climate Zone</label>
-              <input type="text" value={climateZone} onChange={(e) => setClimateZone(e.target.value)} />
+              <input type="text" value={climateZone} disabled={!isEditingProfile} onChange={(e) => setClimateZone(e.target.value)} style={{ cursor: !isEditingProfile ? 'not-allowed' : 'text', opacity: !isEditingProfile ? 0.85 : 1 }} />
             </div>
           </div>
         </div>
@@ -274,18 +291,47 @@ export default function SettingsPage() {
         <div className={styles.settingsPanel}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
             <div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--color-primary-light)', textTransform: 'uppercase', fontWeight: 700 }}>Current Active Tier</span>
-              <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '2px 0 0 0', color: 'var(--text-primary)' }}>Enterprise Multi-Farm Tier</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>Billed annually • 50 User Seats • Unlimited Crop & Livestock Records</p>
+              <span style={{ fontSize: '0.75rem', color: 'var(--color-primary-light)', textTransform: 'uppercase', fontWeight: 700 }}>Current Subscribed Plan</span>
+              <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '2px 0 0 0', color: 'var(--text-primary)' }}>
+                {(typeof window !== 'undefined' ? localStorage.getItem('agrifamm_user_plan') : null) || 'PROFESSIONAL'} Tier
+              </h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>14-Day Free Trial Active • Enforcing AI Decision & Resource Limits</p>
             </div>
-            <StatusBadge status="success" label="Active (Renews Dec 2026)" size="md" />
+            <StatusBadge status="success" label="Active Subscription" size="md" />
           </div>
 
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Recent Payment Invoices</h4>
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Switch Subscription Plan</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            {[
+              { id: 'STARTER', name: 'Starter', price: '$9/mo', limits: '1 Farm, 10 ha, 2 Users', desc: 'Basic crop & livestock records' },
+              { id: 'PROFESSIONAL', name: 'Professional', price: '$29/mo', limits: '3 Farms, 100 ha, 5 Users', desc: 'AI Weather & Crop Advice' },
+              { id: 'BUSINESS', name: 'Business', price: '$79/mo', limits: '10 Farms, 1,000 ha, 20 Users', desc: 'Workforce & AI Camera Scan' },
+              { id: 'ENTERPRISE', name: 'Enterprise', price: 'Custom', limits: 'Unlimited Farms & Hectares', desc: 'Satellite NDVI & Dedicated Support' }
+            ].map(p => (
+              <div key={p.id} style={{ padding: '16px', background: 'var(--bg-base)', borderRadius: '12px', border: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? '2px solid #10B981' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <strong style={{ fontSize: '1.05rem', color: 'var(--text-primary)' }}>{p.name}</strong>
+                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10B981' }}>{p.price}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{p.limits}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{p.desc}</span>
+                <button 
+                  onClick={() => {
+                    localStorage.setItem('agrifamm_user_plan', p.id);
+                    alert(`Switched active subscription plan to ${p.name}!`);
+                    window.location.reload();
+                  }}
+                  style={{ marginTop: 'auto', padding: '6px 12px', borderRadius: '6px', border: 'none', background: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? 'rgba(16, 185, 129, 0.2)' : 'var(--color-primary)', color: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? '#10B981' : 'white', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                >
+                  {(localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? 'Current Plan' : `Select ${p.name}`}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <h4 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '0.75rem', color: 'var(--text-primary)' }}>Recent Invoices</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-base)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
               <span>Invoice #INV-2026-001 (Jan 01, 2026)</span>
-              <strong>$2,988.00 USD</strong>
+              <strong>$348.00 USD (Annual)</strong>
               <button onClick={() => alert('Downloading invoice PDF...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary-light)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 <Download size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> PDF
               </button>
@@ -317,6 +363,77 @@ export default function SettingsPage() {
       )
     },
     {
+      id: 'preferences',
+      label: 'System Preferences & Internationalization',
+      icon: <Globe size={18} />,
+      content: (
+        <div className={styles.settingsPanel}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>Global Regional Settings</h3>
+          <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Configure currency symbols, land measurement units, and interface primary language.</p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1.25rem' }}>
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', display: 'block' }}>
+                Active Currency Symbol *
+              </label>
+              <select 
+                id="pref-currency"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+                onChange={(e) => {
+                  localStorage.setItem('agrifamm_currency', e.target.value);
+                  alert(`Currency set to ${e.target.value}`);
+                }}
+              >
+                <option value="KSh">KSh (Kenyan Shilling)</option>
+                <option value="$">$ (USD - United States Dollar)</option>
+                <option value="€">€ (EUR - Euro)</option>
+                <option value="£">£ (GBP - British Pound)</option>
+                <option value="₦">₦ (NGN - Nigerian Naira)</option>
+                <option value="R">R (ZAR - South African Rand)</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', display: 'block' }}>
+                Measurement System *
+              </label>
+              <select 
+                id="pref-units"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+                onChange={(e) => {
+                  localStorage.setItem('agrifamm_units', e.target.value);
+                  alert(`Measurement units set to ${e.target.value}`);
+                }}
+              >
+                <option value="Metric">Metric (Hectares, Kilograms, Liters, °C)</option>
+                <option value="Imperial">Imperial (Acres, Pounds, Gallons, °F)</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px', display: 'block' }}>
+                Primary Interface Language *
+              </label>
+              <select 
+                id="pref-language"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+                onChange={(e) => {
+                  localStorage.setItem('agrifamm_lang', e.target.value);
+                  alert(`Language preference saved: ${e.target.value}`);
+                }}
+              >
+                <option value="en">English (Global Standard)</option>
+                <option value="sw">Kiswahili (East Africa)</option>
+                <option value="fr">Français (West & Central Africa)</option>
+                <option value="es">Español (Latin America)</option>
+                <option value="pt">Português (Mozambique/Angola)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
       id: 'audit',
       label: 'Audit Logs',
       icon: <FileText size={18} />,
@@ -331,14 +448,12 @@ export default function SettingsPage() {
 
   return (
     <div className={styles.container}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Enterprise Settings & Governance</h1>
-          <p className={styles.subtitle}>System configuration, team permissions, security policies, and integrations.</p>
-        </div>
-      </header>
+      <PageHeader
+        title="Enterprise Settings & Governance"
+        subtitle="System configuration, team permissions, security policies, and integrations."
+      />
 
-      <TabWorkspace tabs={tabs} defaultTabId="profile" />
+      <TabWorkspace tabs={tabs} defaultTab="profile" />
 
       <ModalForm
         isOpen={isInviteModalOpen}

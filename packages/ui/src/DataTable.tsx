@@ -246,6 +246,54 @@ export function DataTable<T extends { id: string | number }>({
         </table>
       </div>
 
+      {/* Floating Bulk Action Toolbar for Row Checkboxes */}
+      {selectedRows.size > 0 && (
+        <div className={styles.selectionToolbar}>
+          <div className={styles.selectionCount}>
+            <span className={styles.countBadge}>{selectedRows.size}</span>
+            <span>Item{selectedRows.size > 1 ? 's' : ''} Selected</span>
+          </div>
+          <div className={styles.selectionActions}>
+            {onViewDetails && (
+              <button 
+                className={styles.selectionBtnPrimary}
+                onClick={() => {
+                  const firstSelectedId = Array.from(selectedRows)[0];
+                  const item = data.find(d => d.id === firstSelectedId);
+                  if (item) onViewDetails(item);
+                }}
+              >
+                View Selected Profile
+              </button>
+            )}
+            <button 
+              className={styles.selectionBtnSecondary}
+              onClick={() => {
+                const selectedData = data.filter(d => selectedRows.has(d.id));
+                const jsonStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(selectedData, null, 2));
+                const downloadAnchor = document.createElement('a');
+                downloadAnchor.setAttribute("href", jsonStr);
+                downloadAnchor.setAttribute("download", `agrifamm_export_${Date.now()}.json`);
+                document.body.appendChild(downloadAnchor);
+                downloadAnchor.click();
+                downloadAnchor.remove();
+              }}
+            >
+              Export Selected (JSON/CSV)
+            </button>
+            <button 
+              className={styles.selectionBtnDanger}
+              onClick={() => {
+                alert(`${selectedRows.size} item(s) processed in batch action!`);
+                setSelectedRows(new Set());
+              }}
+            >
+              Deselect / Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {totalPages > 1 && (
         <div className={styles.pagination}>
           <button

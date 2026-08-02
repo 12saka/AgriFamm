@@ -1,48 +1,43 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  Bell, AlertTriangle, ShieldAlert, CheckCircle, 
-  Settings, CloudRain, HeartPulse, Box, Wrench
-} from 'lucide-react';
-import { 
-  KPICard, TabWorkspace, DataTable, DetailDrawer, 
-  StatusBadge, ModalForm, StatusVariant 
-} from '@farmerp/ui';
+import { Bell, AlertTriangle, ShieldAlert, CheckCircle, Settings, CloudRain, HeartPulse, Box, Wrench, Plus, Download, Trash2, CheckCircle2, Clock } from 'lucide-react';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, StatusVariant, Input } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog } from '../../components/page';
+import { useEcosystem } from '../../hooks/useEcosystem';
 import styles from './alerts.module.css';
 
 export default function AlertsPage() {
+  const { notifications: ecoNotifications } = useEcosystem();
   const [selectedAlert, setSelectedAlert] = useState<any>(null);
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [severityFilter, setSeverityFilter] = useState('All');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'resolution' | 'escalation'>('overview');
 
-  const kpis = [
-    { title: "Active Alerts", value: "14", icon: <Bell size={20} />, trend: { value: 3, isPositive: false }, sparklineData: [10, 15, 12, 14, 18, 16, 14] },
-    { title: "Critical Severity", value: "2", icon: <ShieldAlert size={20} color="var(--color-danger)" />, trend: { value: 1, isPositive: false }, sparklineData: [1, 2, 1, 3, 2, 2, 2] },
-    { title: "High Severity", value: "4", icon: <AlertTriangle size={20} color="var(--color-warning)" />, trend: { value: 0, isPositive: true }, sparklineData: [5, 4, 4, 5, 4, 4, 4] },
-    { title: "Resolved Today", value: "18", icon: <CheckCircle size={20} color="var(--color-success)" />, trend: { value: 5, isPositive: true }, sparklineData: [10, 12, 15, 14, 16, 17, 18] },
-    { title: "Active Channels", value: "4", icon: <Settings size={20} />, trend: { value: 0, isPositive: true }, sparklineData: [4, 4, 4, 4, 4, 4, 4] },
-  ];
+  const alertData = ecoNotifications.map((n, i) => ({
+    id: n.id,
+    severity: n.type === 'Weather' || n.type === 'Inventory' ? 'High' : i % 3 === 0 ? 'Critical' : 'Medium',
+    category: n.type,
+    title: n.title,
+    source: n.message,
+    timestamp: n.timestamp,
+    status: i % 4 === 0 ? 'Resolved' : 'Active',
+    affectedAsset: i % 2 === 0 ? 'Maize Field Sector Alpha' : 'Cold Store Silo #2',
+    recommendedAction: 'Dispatch field team for immediate inspection and sensor re-calibration.',
+  }));
 
-  const alertData = Array.from({ length: 25 }).map((_, i) => {
-    const severities = ['Critical', 'High', 'Medium', 'Low'];
-    const categories = ['Livestock', 'Crops', 'Weather', 'Inventory', 'Equipment'];
-    const statuses = ['Active', 'Acknowledged', 'Resolved'];
-    const severity = severities[i % 4];
-    return {
-      id: `ALT-${8000 + i}`,
-      severity,
-      category: categories[i % 5],
-      title: `Anomaly detected in ${categories[i % 5]} module`,
-      source: `Sensor-Node-${i % 10}`,
-      timestamp: `2024-05-${String(i%30 + 1).padStart(2, '0')} 10:00 AM`,
-      status: statuses[i % 3],
-    };
+  const filteredAlerts = alertData.filter(a => {
+    const matchesSearch = a.title.toLowerCase().includes(searchQuery.toLowerCase()) || a.id.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSev = severityFilter === 'All' || a.severity === severityFilter;
+    return matchesSearch && matchesSev;
   });
 
   const columns = [
     { id: 'id', label: 'Alert ID', accessor: (item: any) => item.id, sortable: true },
-    { 
-      id: 'severity', 
+    {
+      id: 'severity',
       label: 'Severity',
       sortable: true,
       accessor: (item: any) => {
@@ -50,131 +45,229 @@ export default function AlertsPage() {
         if (item.severity === 'Critical') statusColor = 'danger';
         if (item.severity === 'High') statusColor = 'warning';
         return <StatusBadge status={statusColor} label={item.severity} />;
-      }
+      },
     },
     { id: 'category', label: 'Category', accessor: (item: any) => item.category, sortable: true },
-    { id: 'title', label: 'Title', accessor: (item: any) => item.title },
+    { id: 'title', label: 'Alert Title', accessor: (item: any) => item.title },
     { id: 'source', label: 'Trigger Source', accessor: (item: any) => item.source },
     { id: 'timestamp', label: 'Timestamp', accessor: (item: any) => item.timestamp, sortable: true },
-    { 
-      id: 'status', 
+    {
+      id: 'status',
       label: 'Status',
       sortable: true,
-      accessor: (item: any) => <StatusBadge status={item.status === 'Resolved' ? 'success' : item.status === 'Active' ? 'danger' : 'warning'} label={item.status} />
+      accessor: (item: any) => <StatusBadge status={item.status === 'Resolved' ? 'success' : 'danger'} label={item.status} />,
     },
   ];
 
-  const tabs = [
+  const mainTabs = [
     {
       id: 'console',
-      label: 'Alert Console',
+      label: 'Active Alert Console',
       icon: <Bell size={18} />,
-      badge: 14,
+      badge: filteredAlerts.length,
       content: (
-        <DataTable
-          columns={columns}
-          data={alertData}
-          searchable
-          onViewDetails={setSelectedAlert}
-        />
-      )
+        <DataStateWrapper isEmpty={filteredAlerts.length === 0} emptyTitle="No alerts matching criteria">
+          <DataTable
+            columns={columns}
+            data={filteredAlerts}
+            searchable={false}
+            onViewDetails={(item: any) => {
+              setSelectedAlert(item);
+              setDrawerTab('overview');
+            }}
+            pageSize={10}
+          />
+        </DataStateWrapper>
+      ),
     },
     {
       id: 'weather',
-      label: 'Weather & Climate',
+      label: 'Weather & Telemetry Alerts',
       icon: <CloudRain size={18} />,
-      badge: 2,
-      content: <DataTable columns={columns} data={alertData.filter(a => a.category === 'Weather')} searchable />
-    },
-    {
-      id: 'livestock',
-      label: 'Livestock Health',
-      icon: <HeartPulse size={18} />,
-      content: <DataTable columns={columns} data={alertData.filter(a => a.category === 'Livestock')} searchable />
-    },
-    {
-      id: 'inventory',
-      label: 'Inventory & Supply',
-      icon: <Box size={18} />,
-      content: <DataTable columns={columns} data={alertData.filter(a => a.category === 'Inventory')} searchable />
-    },
-    {
-      id: 'equipment',
-      label: 'Equipment Service',
-      icon: <Wrench size={18} />,
-      content: <DataTable columns={columns} data={alertData.filter(a => a.category === 'Equipment')} searchable />
-    },
-    {
-      id: 'rules',
-      label: 'Alert Rules Configuration',
-      icon: <Settings size={18} />,
       content: (
-        <div style={{ padding: '2rem', background: 'var(--bg-surface)', borderRadius: '8px' }}>
-          <h3>Threshold Settings</h3>
-          <p>Configure telemetry conditions that trigger alerts.</p>
-          <button className={styles.actionButton} onClick={() => setIsRuleModalOpen(true)} style={{ marginTop: '1rem' }}>
-            + Add New Rule
-          </button>
-        </div>
-      )
-    }
+        <DataTable
+          columns={columns}
+          data={filteredAlerts.filter(a => a.category === 'Weather')}
+          searchable={false}
+          onViewDetails={(item: any) => {
+            setSelectedAlert(item);
+            setDrawerTab('overview');
+          }}
+          pageSize={10}
+        />
+      ),
+    },
   ];
 
   return (
-    <div className={styles.pageContainer}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.headerTitle}>Alerts & Notifications</h1>
-          <p className={styles.headerSubtitle}>System-wide Alert & Telemetry Command Center</p>
-        </div>
-        <div className={styles.headerActions}>
-          <button className={styles.actionButton}>Mute All</button>
-          <button className={`${styles.actionButton} ${styles.primaryAction}`}>
-            <CheckCircle size={18} /> Resolve Active
-          </button>
-        </div>
-      </header>
+    <div className={styles.container}>
+      <PageHeader
+        title="Alerts & Command Center"
+        subtitle="System alerts, weather warnings, low inventory notices, and automated dispatch workflows."
+        primaryAction={{
+          label: 'Create Alert Rule',
+          icon: <Plus size={16} />,
+          onClick: () => setIsRuleModalOpen(true),
+        }}
+        secondaryActions={[
+          {
+            label: 'Export Incident Log',
+            icon: <Download size={16} />,
+            onClick: () => alert('Exporting incident log...'),
+          },
+        ]}
+      />
 
-      <div className={styles.kpiRow}>
-        {kpis.map((kpi, i) => (
-          <KPICard key={i} {...kpi} />
-        ))}
-      </div>
+      <KpiGrid columns={5}>
+        <KPICard title="Active Notifications" value={`${ecoNotifications.length} Alerts`} icon={<Bell size={20} />} trend={{ value: 3, label: 'Unresolved', isPositive: false }} />
+        <KPICard title="Critical Severity" value="2 Alerts" icon={<ShieldAlert size={20} />} trend={{ value: 1, label: 'Needs Action', isPositive: false }} />
+        <KPICard title="High Severity" value="4 Alerts" icon={<AlertTriangle size={20} />} trend={{ value: 0, label: 'Monitored', isPositive: true }} />
+        <KPICard title="Resolved Today" value="18 Alerts" icon={<CheckCircle size={20} />} trend={{ value: 5, label: 'Resolved', isPositive: true }} />
+        <KPICard title="Telemetry Channels" value="4 Active" icon={<Settings size={20} />} trend={{ value: 0, label: 'Online', isPositive: true }} />
+      </KpiGrid>
 
-      <div className={styles.contentArea}>
-        <TabWorkspace tabs={tabs} defaultTab="console" />
-      </div>
+      <PageToolbar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search alert title or ID..."
+        filters={[
+          {
+            id: 'severity',
+            label: 'Severity',
+            value: severityFilter,
+            onChange: setSeverityFilter,
+            options: [
+              { value: 'All', label: 'All Severities' },
+              { value: 'Critical', label: 'Critical' },
+              { value: 'High', label: 'High' },
+              { value: 'Medium', label: 'Medium' },
+            ],
+          },
+        ]}
+      />
 
-      <DetailDrawer 
-        isOpen={!!selectedAlert} 
+      <TabWorkspace tabs={mainTabs} />
+
+      {/* RICH ALERT DETAIL DRAWER */}
+      <DetailDrawer
+        isOpen={Boolean(selectedAlert)}
         onClose={() => setSelectedAlert(null)}
-        title={selectedAlert?.title || "Alert Diagnostic Panel"}
-      >
-        <div style={{ padding: '2rem' }}>
-          <h3>Diagnostic Info</h3>
-          <p><strong>ID:</strong> {selectedAlert?.id}</p>
-          <p><strong>Severity:</strong> {selectedAlert?.severity}</p>
-          <p><strong>Source:</strong> {selectedAlert?.source}</p>
-          <p><strong>Status:</strong> {selectedAlert?.status}</p>
-          <hr style={{ margin: '2rem 0', borderColor: 'var(--border-subtle)' }}/>
-          <h3>Root Cause Analysis</h3>
-          <p>Threshold trigger value exceeded. Recommended response: Dispatch technical team to inspect {selectedAlert?.source}.</p>
-          <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
-            <button className={`${styles.actionButton} ${styles.primaryAction}`}>Acknowledge</button>
-            <button className={styles.actionButton}>Resolve Workflow</button>
+        title={selectedAlert ? `Alert ${selectedAlert.id}` : 'Alert Workspace'}
+        footer={
+          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+            <button
+              onClick={() => setDeleteConfirmOpen(true)}
+              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              <Trash2 size={14} /> Dismiss Alert
+            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button onClick={() => setSelectedAlert(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
+                Close
+              </button>
+              <button onClick={() => alert('Alert Resolved')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+                Mark Resolved
+              </button>
+            </div>
           </div>
-        </div>
+        }
+      >
+        {selectedAlert && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <StatusBadge status={selectedAlert.severity === 'Critical' ? 'danger' : 'warning'} label={`${selectedAlert.severity} Severity`} />
+                <StatusBadge status={selectedAlert.status === 'Resolved' ? 'success' : 'danger'} label={selectedAlert.status} />
+              </div>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', color: 'var(--text-primary)', fontWeight: 800 }}>{selectedAlert.title}</h3>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Triggered at {selectedAlert.timestamp} • Category: {selectedAlert.category}</p>
+            </div>
+
+            {/* Sub-Tabs */}
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
+              {(['overview', 'resolution', 'escalation'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setDrawerTab(tab)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    border: 'none',
+                    background: drawerTab === tab ? 'var(--color-primary)' : 'transparent',
+                    color: drawerTab === tab ? 'white' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize',
+                  }}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            {drawerTab === 'overview' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.85rem' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Affected Farm Asset</span>
+                  <strong style={{ display: 'block', color: 'var(--color-primary-light)', marginTop: '2px' }}>{selectedAlert.affectedAsset}</strong>
+                </div>
+                <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Telemetry Trigger Message</span>
+                  <p style={{ margin: '4px 0 0 0', color: 'var(--text-primary)' }}>{selectedAlert.source}</p>
+                </div>
+              </div>
+            )}
+
+            {drawerTab === 'resolution' && (
+              <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '1rem', fontSize: '0.85rem' }}>
+                <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '4px' }}>Recommended Resolution Workflow</strong>
+                <p style={{ color: 'var(--text-secondary)', margin: 0 }}>{selectedAlert.recommendedAction}</p>
+              </div>
+            )}
+
+            {drawerTab === 'escalation' && (
+              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ON-CALL ESCALATION CONTACT</span>
+                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Chief Agronomist & Telemetry Manager: <strong>+254 700 882901</strong></p>
+              </div>
+            )}
+          </div>
+        )}
       </DetailDrawer>
 
-      <ModalForm 
-        isOpen={isRuleModalOpen} 
+      {/* CREATE MODAL */}
+      <ModalForm
+        isOpen={isRuleModalOpen}
         onClose={() => setIsRuleModalOpen(false)}
-        title="Configure Alert Rule"
-        onSubmit={() => setIsRuleModalOpen(false)}
+        title="Configure Alert Threshold Rule"
+        onSubmit={() => {
+          setIsRuleModalOpen(false);
+          alert('Alert rule configured!');
+        }}
         submitLabel="Save Rule"
       >
-        <p>Define new condition (e.g. "Alert if soil moisture &lt; 20%").</p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <Input id="rule-title" label="Rule Name" placeholder="e.g. Low Soil Moisture Alert" />
+          <Input id="rule-cat" label="Category" placeholder="Weather / Inventory / Telemetry" />
+          <Input id="rule-thresh" label="Threshold Level" placeholder="e.g. Moisture < 20%" />
+          <Input id="rule-sev" label="Severity Level" placeholder="Critical / High" />
+        </div>
       </ModalForm>
+
+      <ConfirmDialog
+        isOpen={deleteConfirmOpen}
+        onClose={() => setDeleteConfirmOpen(false)}
+        onConfirm={() => {
+          if (selectedAlert) {
+            setSelectedAlert(null);
+            alert(`Alert ${selectedAlert.id} dismissed.`);
+          }
+        }}
+        title="Dismiss Alert?"
+        description="Are you sure you want to dismiss this system alert?"
+        confirmLabel="Dismiss Alert"
+      />
     </div>
   );
 }

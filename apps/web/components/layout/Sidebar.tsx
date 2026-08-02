@@ -7,9 +7,31 @@ import { useAuth } from '../../hooks/useAuth';
 import { 
   LayoutDashboard, Home, MapPin, Sprout, Beef, Warehouse, 
   Package, DollarSign, Wrench, Users, Calendar, CloudSun, 
-  BarChart3, Bell, Settings, User
+  BarChart3, Bell, Settings, User, Sparkles, Layers
 } from 'lucide-react';
+import { ROUTE_CONFIGS } from '../../config/routes';
 import styles from './Sidebar.module.css';
+
+const ICON_MAP: Record<string, React.ReactNode> = {
+  LayoutDashboard: <LayoutDashboard className="w-5 h-5" />,
+  Sparkles: <Sparkles className="w-5 h-5" style={{ color: '#10B981' }} />,
+  Home: <Home className="w-5 h-5" />,
+  Layers: <Layers className="w-5 h-5" style={{ color: '#6366F1' }} />,
+  MapPin: <MapPin className="w-5 h-5" />,
+  Sprout: <Sprout className="w-5 h-5" />,
+  Beef: <Beef className="w-5 h-5" />,
+  Package: <Package className="w-5 h-5" />,
+  Warehouse: <Warehouse className="w-5 h-5" />,
+  DollarSign: <DollarSign className="w-5 h-5" />,
+  Wrench: <Wrench className="w-5 h-5" />,
+  Users: <Users className="w-5 h-5" />,
+  Calendar: <Calendar className="w-5 h-5" />,
+  CloudSun: <CloudSun className="w-5 h-5" />,
+  BarChart3: <BarChart3 className="w-5 h-5" />,
+  Bell: <Bell className="w-5 h-5" />,
+  Settings: <Settings className="w-5 h-5" />,
+  User: <User className="w-5 h-5" />,
+};
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -20,23 +42,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
   const pathname = usePathname();
   const { logout, user } = useAuth();
 
-  const menuItems = [
-    { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { name: 'Farm Overview', path: '/farms', icon: <Home className="w-5 h-5" /> },
-    { name: 'Fields & Maps', path: '/fields', icon: <MapPin className="w-5 h-5" /> },
-    { name: 'Crops', path: '/crops', icon: <Sprout className="w-5 h-5" /> },
-    { name: 'Livestock', path: '/livestock', icon: <Beef className="w-5 h-5" /> },
-    { name: 'Storage & Silos', path: '/storage', icon: <Warehouse className="w-5 h-5" /> },
-    { name: 'Inventory', path: '/inventory', icon: <Package className="w-5 h-5" /> },
-    { name: 'Finance', path: '/finance', icon: <DollarSign className="w-5 h-5" /> },
-    { name: 'Equipment', path: '/equipment', icon: <Wrench className="w-5 h-5" /> },
-    { name: 'Workforce', path: '/workforce', icon: <Users className="w-5 h-5" /> },
-    { name: 'Tasks & Calendar', path: '/tasks', icon: <Calendar className="w-5 h-5" /> },
-    { name: 'Weather', path: '/weather', icon: <CloudSun className="w-5 h-5" /> },
-    { name: 'Reports & Analytics', path: '/reports', icon: <BarChart3 className="w-5 h-5" /> },
-    { name: 'Alerts & Notifications', path: '/alerts', icon: <Bell className="w-5 h-5" /> },
-    { name: 'Settings', path: '/settings', icon: <Settings className="w-5 h-5" /> },
-  ];
+  const menuItems = ROUTE_CONFIGS.filter(r => r.path !== '/profile').map(r => ({
+    name: r.shortTitle,
+    path: r.path,
+    icon: ICON_MAP[r.iconName] || <Home className="w-5 h-5" />,
+  }));
 
   const [displayName, setDisplayName] = React.useState('User');
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
