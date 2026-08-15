@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Beef, Egg, Plus, Search, Filter, Download, ArrowLeft, 
   Edit, Calendar, TrendingUp, Heart, ShieldAlert, DollarSign, 
@@ -8,11 +8,12 @@ import {
   Clock, Compass, User, Tag, MapPin, ChevronRight, Check, CheckCircle2, Package, X,
   Syringe, Stethoscope, Scissors, AlertTriangle, Truck, Upload, ArrowUpRight
 } from 'lucide-react';
-import { Card, Button, Input, StatusBadge } from '@farmerp/ui';
+import { Card, Button, Input, StatusBadge, useToast } from '@farmerp/ui';
 import { 
   PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, 
-  CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields 
+  CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields, ModalShell 
 } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './livestock.module.css';
 
 interface Animal {
@@ -26,56 +27,71 @@ interface Animal {
   sex: 'Female' | 'Male';
   dob: string;
   age: string;
+  source?: string;
+  farmLocation?: string;
+  housing?: string;
+  assignedWorker?: string;
+  worker?: string;
+  initialWeight?: number;
   weight: number;
   bcs: number;
-  location: string;
-  worker: string;
-  healthStatus: 'Healthy' | 'Sick' | 'Quarantined';
-  productionStatus: 'Active' | 'Dry' | 'Breeding' | 'Laying' | 'Gestation';
-  photo: string;
-  estimatedValue: number;
-  // Cattle specific
+  healthStatus: 'Healthy' | 'Sick' | 'Under Treatment' | 'Quarantine';
+  productionStatus: 'Lactating' | 'Dry' | 'Pregnant' | 'Laying' | 'Fattening' | 'Breeding';
+  damId?: string;
+  sireId?: string;
   dam?: string;
   sire?: string;
-  lactationStatus?: string;
+  lactationNo?: number;
   pregnancyStatus?: string;
   lastCalvingDate?: string;
   expectedCalvingDate?: string;
-  // Poultry specific
   batchNumber?: string;
   flockSize?: number;
   coopSection?: string;
   layingRate?: string;
   mortalityCount?: number;
   feedProgram?: string;
+  estimatedValue: number;
+  notes?: string;
+  location?: string;
+  lastUpdated?: string;
+  photo?: string;
 }
 
 const INITIAL_ANIMALS: Animal[] = [
   {
-    id: 'CK-8942',
-    rfid: 'RFID-984000129482',
-    earTag: 'ET-8942',
-    registryNumber: 'REG-US-8942001',
+    id: 'COW-JE-9901',
+    rfid: 'RFID-98400012940',
+    earTag: 'ET-9901',
+    registryNumber: 'REG-JE-9901',
     species: 'Cattle',
     breedCode: 'JE',
-    breedName: 'Jersey Dairy Cow',
+    breedName: 'Purebred Jersey',
     sex: 'Female',
-    dob: '2022-03-15',
-    age: '4 Years 4 Mos',
-    weight: 480,
-    bcs: 3.5,
-    location: 'Main Dairy Barn - Pen 4',
-    worker: 'Timothy Kiprop (Senior Herder)',
+    dob: '2022-04-12',
+    age: '4 yrs 3 mos',
+    source: 'Born on Farm',
+    farmLocation: 'Malibu Headquarters',
+    housing: 'Dairy Barn A - Stalls 12-14',
+    assignedWorker: 'Timothy Kipsorem',
+    initialWeight: 380,
+    weight: 485,
+    bcs: 3.75,
     healthStatus: 'Healthy',
-    productionStatus: 'Active',
-    photo: 'https://images.unsplash.com/photo-1546445317-29f454589d52?auto=format&fit=crop&q=80&w=240',
+    productionStatus: 'Lactating',
+    damId: 'COW-JE-4402',
+    sireId: 'BULL-JE-0012',
+    dam: 'COW-JE-4402',
+    sire: 'BULL-JE-0012',
+    lactationNo: 2,
+    pregnancyStatus: 'Confirmed Pregnant (60 Days)',
+    lastCalvingDate: '2025-11-10',
+    expectedCalvingDate: '2026-11-20',
     estimatedValue: 1850,
-    dam: 'CK-5501 (Grand Champion)',
-    sire: 'BULL-JE-9901 (Elite Line)',
-    lactationStatus: 'Lactation #2 (Month 5)',
-    pregnancyStatus: 'Confirmed Pregnant (3 Months)',
-    lastCalvingDate: '2026-03-10',
-    expectedCalvingDate: '2026-12-14',
+    notes: 'High milk producer.',
+    location: 'Dairy Barn A - Stalls 12-14',
+    lastUpdated: '2026-08-01',
+    photo: 'https://images.unsplash.com/photo-1546445317-29f4545f9d52?auto=format&fit=crop&q=80&w=240',
   },
   {
     id: 'FLOCK-POUL-902',
@@ -91,6 +107,7 @@ const INITIAL_ANIMALS: Animal[] = [
     weight: 1.9,
     bcs: 4.0,
     location: 'Coop Alpha - Layer House 2',
+    assignedWorker: 'Sarah Jenkins (Poultry Tech)',
     worker: 'Sarah Jenkins (Poultry Tech)',
     healthStatus: 'Healthy',
     productionStatus: 'Laying',
@@ -117,6 +134,7 @@ const INITIAL_ANIMALS: Animal[] = [
     weight: 72,
     bcs: 4.0,
     location: 'Paddock Sector 3 (Grazing)',
+    assignedWorker: 'John Smith (Grazier)',
     worker: 'John Smith (Grazier)',
     healthStatus: 'Healthy',
     productionStatus: 'Breeding',
@@ -126,8 +144,49 @@ const INITIAL_ANIMALS: Animal[] = [
 ];
 
 export default function LivestockPage() {
+  const toast = useToast();
   const [animals, setAnimals] = useState<Animal[]>(INITIAL_ANIMALS);
   const [selectedAnimalId, setSelectedAnimalId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    async function loadLivestock() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('livestock');
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (rawList) {
+          const mapped: Animal[] = rawList.map((a: any) => ({
+            id: a.id,
+            rfid: a.rfid || `RFID-${a.id.substring(0, 8)}`,
+            earTag: a.tagId || a.earTag || 'TAG-001',
+            registryNumber: a.registryNumber || `REG-${a.tagId || 'ANIMAL'}`,
+            species: a.species || 'Cattle',
+            breedCode: 'JE',
+            breedName: a.breed || a.breedName || 'Jersey Purebred',
+            sex: a.sex || a.gender || 'Female',
+            dob: a.birthDate ? new Date(a.birthDate).toISOString().substring(0, 10) : '2022-04-12',
+            age: '3.5 Years',
+            weight: a.weight || 450,
+            bcs: a.bcs || 3.5,
+            location: a.location || 'Dairy Barn A',
+            assignedWorker: a.assignedWorker || 'Dairy Supervisor',
+            worker: a.worker || a.assignedWorker || 'Dairy Supervisor',
+            healthStatus: (a.status === 'HEALTHY' ? 'Healthy' : a.status === 'SICK' ? 'Quarantined' : 'Treatment') as any,
+            productionStatus: a.productionStatus || 'Lactating',
+            estimatedValue: a.estimatedValue || 1850,
+          }));
+          setAnimals(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch livestock failed, displaying client defaults:', e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadLivestock();
+  }, []);
+
   const [activeTab, setActiveTab] = useState<
     'overview' | 'health' | 'treatment' | 'vaccination' | 'breeding' | 'production' | 'feed' | 'movement' | 'finance' | 'docs' | 'timeline'
   >('overview');
@@ -155,9 +214,144 @@ export default function LivestockPage() {
     return matchesSearch && matchesSpecies;
   });
 
-  const handleAddAnimalSubmit = () => {
-    setIsAddAnimalOpen(false);
-    alert(`New ${addSpecies} registered into active herd registry with context auto-fill!`);
+  // Animal Form State for Autopick & Clear
+  const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null);
+  const [animalForm, setAnimalForm] = useState<{
+    earTag: string;
+    rfid: string;
+    species: 'Cattle' | 'Poultry' | 'Sheep' | 'Goats';
+    breedName: string;
+    sex: 'Female' | 'Male';
+    weight: number;
+    location: string;
+    healthStatus: 'Healthy' | 'Sick' | 'Under Treatment' | 'Quarantine';
+    productionStatus: 'Lactating' | 'Dry' | 'Pregnant' | 'Laying' | 'Fattening' | 'Breeding';
+    estimatedValue: number;
+  }>({
+    earTag: '',
+    rfid: '',
+    species: 'Cattle',
+    breedName: '',
+    sex: 'Female',
+    weight: 450,
+    location: 'Dairy Barn A',
+    healthStatus: 'Healthy',
+    productionStatus: 'Lactating',
+    estimatedValue: 1850,
+  });
+
+  const handleOpenCreateAnimalModal = () => {
+    setEditingAnimal(null);
+    setAnimalForm({
+      earTag: `ET-${Math.floor(1000 + Math.random() * 9000)}`,
+      rfid: `RFID-${Math.floor(10000000 + Math.random() * 90000000)}`,
+      species: (addSpecies || 'Cattle') as any,
+      breedName: addSpecies === 'Poultry' ? 'ISA Brown Layer' : addSpecies === 'Sheep' ? 'Dorper Sheep' : addSpecies === 'Goats' ? 'Saanen Dairy Goat' : 'Jersey Purebred',
+      sex: 'Female',
+      weight: addSpecies === 'Poultry' ? 2 : addSpecies === 'Sheep' ? 65 : 450,
+      location: 'Dairy Barn A',
+      healthStatus: 'Healthy',
+      productionStatus: addSpecies === 'Poultry' ? 'Laying' : 'Lactating',
+      estimatedValue: addSpecies === 'Poultry' ? 15 : 420,
+    });
+    setIsAddAnimalOpen(true);
+  };
+
+  const handleOpenEditAnimalModal = (animal: Animal) => {
+    setEditingAnimal(animal);
+    setAnimalForm({
+      earTag: animal.earTag,
+      rfid: animal.rfid,
+      species: animal.species,
+      breedName: animal.breedName,
+      sex: animal.sex,
+      weight: animal.weight,
+      location: animal.location || 'Dairy Barn A',
+      healthStatus: animal.healthStatus,
+      productionStatus: animal.productionStatus,
+      estimatedValue: animal.estimatedValue,
+    });
+    setIsAddAnimalOpen(true);
+  };
+
+  const handleSaveAnimalSubmit = async () => {
+    if (!animalForm.earTag.trim()) {
+      toast.error('Ear Tag / ID is required.');
+      return;
+    }
+
+    if (editingAnimal) {
+      try {
+        if (editingAnimal.id && !editingAnimal.id.startsWith('ANM-')) {
+          await api.patch(`livestock/${editingAnimal.id}`, {
+            tagId: animalForm.earTag,
+            rfid: animalForm.rfid,
+            species: animalForm.species,
+            breed: animalForm.breedName,
+            weight: Number(animalForm.weight) || 450,
+            status: animalForm.healthStatus === 'Healthy' ? 'HEALTHY' : 'SICK',
+          });
+        }
+
+        const updatedAnimal: Animal = {
+          ...editingAnimal,
+          earTag: animalForm.earTag,
+          rfid: animalForm.rfid,
+          species: animalForm.species,
+          breedName: animalForm.breedName,
+          sex: animalForm.sex,
+          weight: Number(animalForm.weight) || 450,
+          location: animalForm.location,
+          healthStatus: animalForm.healthStatus as any,
+          productionStatus: animalForm.productionStatus,
+          estimatedValue: Number(animalForm.estimatedValue) || 1850,
+        };
+
+        setAnimals(prev => prev.map(a => (a.id === editingAnimal.id ? updatedAnimal : a)));
+        setIsAddAnimalOpen(false);
+        toast.success(`Livestock record "${updatedAnimal.earTag}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update livestock record: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('livestock', {
+          tagId: animalForm.earTag,
+          rfid: animalForm.rfid,
+          species: animalForm.species,
+          breed: animalForm.breedName,
+          weight: Number(animalForm.weight) || 450,
+          status: animalForm.healthStatus === 'Healthy' ? 'HEALTHY' : 'SICK',
+        });
+
+        const newAnimal: Animal = {
+          id: created?.id || `ANM-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          rfid: animalForm.rfid,
+          earTag: animalForm.earTag,
+          registryNumber: `REG-${animalForm.earTag}`,
+          species: animalForm.species,
+          breedCode: 'JE',
+          breedName: animalForm.breedName,
+          sex: animalForm.sex,
+          dob: new Date().toISOString().substring(0, 10),
+          age: '1.2 Years',
+          weight: Number(animalForm.weight) || 450,
+          bcs: 3.5,
+          location: animalForm.location,
+          assignedWorker: 'Dairy Supervisor',
+          worker: 'Dairy Supervisor',
+          healthStatus: animalForm.healthStatus as any,
+          productionStatus: animalForm.productionStatus,
+          estimatedValue: Number(animalForm.estimatedValue) || 1850,
+        };
+
+        setAnimals(prev => [newAnimal, ...prev]);
+        setIsAddAnimalOpen(false);
+        toast.success(`New ${newAnimal.species} "${newAnimal.earTag}" registered into active herd registry!`);
+      } catch (e: any) {
+        toast.error('Failed to register livestock record: ' + (e.message || 'Error'));
+      }
+    }
   };
 
   return (
@@ -168,7 +362,7 @@ export default function LivestockPage() {
           primaryAction={{
             label: 'Add Animal Record',
             icon: <Plus size={16} />,
-            onClick: () => setIsAddAnimalOpen(true),
+            onClick: handleOpenCreateAnimalModal,
           }}
         />
 
@@ -509,77 +703,168 @@ export default function LivestockPage() {
                   </div>
                 </div>
               )}
+
+              {activeTab === 'feed' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary)' }}>DAILY FEED RATION & NUTRITION LOG</h4>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)' }}>• Dairy Concentrate Mix (16% CP): 8.5 kg / day</p>
+                    <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)' }}>• Rhodes Grass Hay: 12.0 kg / day • Mineral Lick Block: Ad-libitum</p>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'movement' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary)' }}>PASTURE & HOUSING TRANSFER HISTORY</h4>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)' }}>• Current Housing: <strong>{selectedAnimal.location}</strong></p>
+                    <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)' }}>• Transferred from Paddock B on 2026-06-12 by Supervisor Timothy K.</p>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'docs' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary)' }}>ANIMAL CERTIFICATES & PEDIGREE PAPERS</h4>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)' }}>📄 Breed Registration Certificate (#REG-JE-9901)</p>
+                    <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>📄 National Vet Clearance & FMD Vaccination Record</p>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'timeline' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary)' }}>LIFETIME HEALTH & PRODUCTION CHRONOLOGY</h4>
+                  <div style={{ borderLeft: '2px solid var(--color-primary)', paddingLeft: '12px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8rem' }}>
+                    <div>
+                      <strong style={{ color: 'var(--text-primary)' }}>2026-07-15</strong>
+                      <p style={{ margin: 0, color: 'var(--text-muted)' }}>Mastitis treatment administered. Safe milk date: 2026-07-22</p>
+                    </div>
+                    <div>
+                      <strong style={{ color: 'var(--text-primary)' }}>2026-06-01</strong>
+                      <p style={{ margin: 0, color: 'var(--text-muted)' }}>FMD booster vaccination administered by Dr. Michael Brown</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* SPECIES-DEPENDENT ADD ANIMAL SMART DRAWER */}
-        <CreateDrawer
+      {/* CENTERED EDIT / REGISTER LIVESTOCK ANIMAL MODAL */}
+        <ModalShell
           isOpen={isAddAnimalOpen}
           onClose={() => setIsAddAnimalOpen(false)}
-          title="Register New Livestock Animal"
-          subtitle="Add cattle, poultry flock, sheep, or goats to active herd registry with context auto-fill."
-          onSubmit={handleAddAnimalSubmit}
-          submitLabel="Register Animal"
+          title={editingAnimal ? `Edit Animal Record: ${editingAnimal.earTag}` : "Register New Livestock Animal"}
+          subtitle={editingAnimal ? "Update breed, RFID tag, health status, and location credentials." : "Add cattle, poultry flock, sheep, or goats to active herd registry."}
+          footer={
+            <>
+              <button onClick={() => setIsAddAnimalOpen(false)} className={styles.cancelBtn}>
+                Cancel
+              </button>
+              <button onClick={handleSaveAnimalSubmit} className={styles.saveBtn}>
+                {editingAnimal ? 'Save Changes' : 'Register Animal'}
+              </button>
+            </>
+          }
         >
-          <ContextChips
-            items={[
-              { label: 'Farm Estate', value: 'Malibu HQ Estate' },
-              { label: 'Registered By', value: 'Timothy K. (Owner)' },
-            ]}
-          />
-
-          <SmartSelect
-            id="add-species-select"
-            label="Livestock Species"
-            value={addSpecies}
-            onChange={(val) => setAddSpecies(val as any)}
-            options={[
-              { value: 'Cattle', label: 'Cattle (Dairy & Beef)', metaText: 'Pedigree & milk tracking' },
-              { value: 'Poultry', label: 'Poultry (Layers & Broilers)', metaText: 'Flock batch tracking' },
-              { value: 'Sheep', label: 'Sheep (Dorper & Wool)', metaText: 'Flock weight gain' },
-              { value: 'Goats', label: 'Goats (Dairy & Meat)', metaText: 'Milk & meat yield' },
-            ]}
-          />
-
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input id="add-tag" label="Ear Tag / ID" placeholder="e.g. ET-9940" />
-            <Input id="add-rfid" label="RFID Tag Number" placeholder="e.g. RFID-98400012" />
-            <Input id="add-breed" label="Breed Name" placeholder="e.g. Jersey / ISA Brown" />
-            <Input id="add-weight" label="Initial Weight (kg)" placeholder="e.g. 480" />
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Species *</label>
+              <select 
+                value={animalForm.species} 
+                onChange={e => setAnimalForm({ ...animalForm, species: e.target.value as any })}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              >
+                <option value="Cattle">Cattle (Dairy & Beef)</option>
+                <option value="Poultry">Poultry (Layers & Broilers)</option>
+                <option value="Sheep">Sheep (Dorper & Wool)</option>
+                <option value="Goats">Goats (Dairy & Meat)</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Ear Tag / ID *</label>
+              <input 
+                type="text" 
+                value={animalForm.earTag} 
+                onChange={e => setAnimalForm({ ...animalForm, earTag: e.target.value })}
+                placeholder="e.g. ET-9940"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>RFID Tag Number</label>
+              <input 
+                type="text" 
+                value={animalForm.rfid} 
+                onChange={e => setAnimalForm({ ...animalForm, rfid: e.target.value })}
+                placeholder="e.g. RFID-98400012"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Breed Name</label>
+              <input 
+                type="text" 
+                value={animalForm.breedName} 
+                onChange={e => setAnimalForm({ ...animalForm, breedName: e.target.value })}
+                placeholder="e.g. Jersey Purebred"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Weight (kg)</label>
+              <input 
+                type="number" 
+                value={animalForm.weight} 
+                onChange={e => setAnimalForm({ ...animalForm, weight: parseFloat(e.target.value) || 0 })}
+                placeholder="450"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Barn / Location</label>
+              <input 
+                type="text" 
+                value={animalForm.location} 
+                onChange={e => setAnimalForm({ ...animalForm, location: e.target.value })}
+                placeholder="e.g. Dairy Barn A"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Health Status</label>
+              <select 
+                value={animalForm.healthStatus} 
+                onChange={e => setAnimalForm({ ...animalForm, healthStatus: e.target.value as any })}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              >
+                <option value="Healthy">Healthy</option>
+                <option value="Quarantined">Quarantined</option>
+                <option value="Treatment">Treatment / Sick</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Est. Value ($)</label>
+              <input 
+                type="number" 
+                value={animalForm.estimatedValue} 
+                onChange={e => setAnimalForm({ ...animalForm, estimatedValue: parseFloat(e.target.value) || 0 })}
+                placeholder="1850"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
           </div>
-
-          {/* SPECIES DEPENDENT FIELDS */}
-          {addSpecies === 'Cattle' && (
-            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-primary-light)' }}>CATTLE SPECIES DEPENDENT FIELDS</span>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <Input id="add-dam" label="Dam (Mother Tag)" placeholder="e.g. CK-5501" />
-                <Input id="add-sire" label="Sire (Father Tag/Bull)" placeholder="e.g. BULL-JE-9901" />
-                <Input id="add-lact" label="Lactation Status" placeholder="e.g. Lactation #2" />
-                <Input id="add-calving" label="Expected Calving Date" placeholder="2026-12-14" />
-              </div>
-            </div>
-          )}
-
-          {addSpecies === 'Poultry' && (
-            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--color-primary-light)' }}>POULTRY FLOCK DEPENDENT FIELDS</span>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <Input id="add-flock-size" label="Flock Size (Count)" placeholder="e.g. 450 Hens" />
-                <Input id="add-coop" label="Coop Section" placeholder="e.g. Layer House 2" />
-                <Input id="add-laying" label="Laying Rate Target %" placeholder="e.g. 95%" />
-                <Input id="add-feed-prog" label="Feed Program" placeholder="Layer Mash 17%" />
-              </div>
-            </div>
-          )}
-
-          <AdvancedFields title="Estimated Value, Registry # & Overrides">
-            <Input id="add-reg" label="Official Registry Number" placeholder="e.g. REG-US-9940" />
-            <Input id="add-val" label="Estimated Valuation ($)" placeholder="1850" />
-            <Input id="add-photo" label="Photo URL" placeholder="https://..." />
-          </AdvancedFields>
-        </CreateDrawer>
+        </ModalShell>
 
         {/* DEEP MEDICAL TREATMENT DRAWER */}
         <CreateDrawer
@@ -589,7 +874,7 @@ export default function LivestockPage() {
           subtitle={`Log clinical treatment and withdrawal period safety dates for animal ${selectedAnimal.id}.`}
           onSubmit={() => {
             setIsTreatmentOpen(false);
-            alert(`Medical treatment logged for ${selectedAnimal.id}. Withdrawal period safety dates calculated.`);
+            toast.success(`Medical treatment logged for ${selectedAnimal.id}. Withdrawal period safety dates calculated.`);
           }}
           submitLabel="Log Medical Treatment"
         >
@@ -598,7 +883,7 @@ export default function LivestockPage() {
               { label: 'Animal ID', value: selectedAnimal.id },
               { label: 'Species', value: selectedAnimal.species },
               { label: 'Weight', value: `${selectedAnimal.weight} kg` },
-              { label: 'Location', value: selectedAnimal.location },
+              { label: 'Location', value: selectedAnimal.location || 'Main Barn' },
             ]}
           />
 
@@ -623,7 +908,7 @@ export default function LivestockPage() {
           subtitle={`Schedule routine inspection, AI breeding scan, or emergency vet check for ${selectedAnimal.id}.`}
           onSubmit={() => {
             setIsVetVisitOpen(false);
-            alert(`Vet visit scheduled for ${selectedAnimal.id}!`);
+            toast.success(`Vet visit scheduled for ${selectedAnimal.id}!`);
           }}
           submitLabel="Schedule Visit"
         >
@@ -650,7 +935,7 @@ export default function LivestockPage() {
           title="Record Immunization & Vaccine"
           onSubmit={() => {
             setIsVaccinationOpen(false);
-            alert(`Vaccination logged for ${selectedAnimal.id}! Next booster due date auto-scheduled.`);
+            toast.success(`Vaccination logged for ${selectedAnimal.id}! Next booster due date auto-scheduled.`);
           }}
           submitLabel="Record Vaccine"
         >
@@ -666,6 +951,44 @@ export default function LivestockPage() {
             ]}
           />
           <Input id="vax-batch" label="Vaccine Batch / Lot #" placeholder="e.g. BATCH-FMD-2026-09" />
+        </CreateDrawer>
+
+        {/* RECORD CALVING DRAWER */}
+        <CreateDrawer
+          isOpen={isCalvingOpen}
+          onClose={() => setIsCalvingOpen(false)}
+          title="Record Calving & Birth Event"
+          subtitle={`Log birth event, calf sex, weight, and dam recovery for ${selectedAnimal.id}.`}
+          onSubmit={() => {
+            setIsCalvingOpen(false);
+            toast.success(`Calving event recorded for ${selectedAnimal.id}! New calf registered.`);
+          }}
+          submitLabel="Record Calving"
+        >
+          <ContextChips
+            items={[
+              { label: 'Dam ID', value: selectedAnimal.id },
+              { label: 'Breed', value: selectedAnimal.breedName },
+              { label: 'Lactation #', value: `${(selectedAnimal.lactationNo || 1) + 1}` },
+            ]}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <Input id="calf-tag" label="New Calf Ear Tag / ID" placeholder="e.g. ET-9950" />
+            <Input id="calf-sex" label="Calf Sex" placeholder="Female / Male" />
+            <Input id="calf-weight" label="Birth Weight (kg)" placeholder="e.g. 32 kg" />
+            <Input id="calf-date" label="Calving Date" placeholder="2026-08-05" />
+          </div>
+          <SmartSelect
+            id="calf-ease"
+            label="Calving Ease & Assistance"
+            value="unassisted"
+            onChange={() => {}}
+            options={[
+              { value: 'unassisted', label: 'Normal Unassisted Calving', metaText: 'No intervention required' },
+              { value: 'assisted', label: 'Assisted Pulling (Vet / Tech)', metaText: 'Minor assistance' },
+              { value: 'cesarean', label: 'C-Section / Surgical Intervention', metaText: 'Require intensive monitoring' },
+            ]}
+          />
         </CreateDrawer>
     </div>
   );

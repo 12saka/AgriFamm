@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Bell, AlertTriangle, ShieldAlert, CheckCircle, Settings, CloudRain, HeartPulse, Box, Wrench, Plus, Download, Trash2, CheckCircle2, Clock } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, StatusVariant, Input } from '@farmerp/ui';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog } from '../../components/page';
 import { useEcosystem } from '../../hooks/useEcosystem';
+import { api } from '../../services/api';
 import styles from './alerts.module.css';
 
 export default function AlertsPage() {
+  const toast = useToast();
   const { notifications: ecoNotifications } = useEcosystem();
+  const [alertsList, setAlertsList] = useState<any[]>([]);
   const [selectedAlert, setSelectedAlert] = useState<any>(null);
   const [isRuleModalOpen, setIsRuleModalOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -16,19 +19,46 @@ export default function AlertsPage() {
   const [severityFilter, setSeverityFilter] = useState('All');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'resolution' | 'escalation'>('overview');
 
-  const alertData = ecoNotifications.map((n, i) => ({
-    id: n.id,
-    severity: n.type === 'Weather' || n.type === 'Inventory' ? 'High' : i % 3 === 0 ? 'Critical' : 'Medium',
-    category: n.type,
-    title: n.title,
-    source: n.message,
-    timestamp: n.timestamp,
-    status: i % 4 === 0 ? 'Resolved' : 'Active',
-    affectedAsset: i % 2 === 0 ? 'Maize Field Sector Alpha' : 'Cold Store Silo #2',
-    recommendedAction: 'Dispatch field team for immediate inspection and sensor re-calibration.',
+  useEffect(() => {
+    async function loadAlerts() {
+      try {
+        const data: any = await api.get('notifications');
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped = data.map((n: any) => ({
+            id: n.id,
+            title: n.title || 'Telemetry Alert',
+            severity: n.type === 'ERROR' ? 'Critical' : n.type === 'WARNING' ? 'High' : 'Medium',
+            category: n.category || 'System',
+            timestamp: n.createdAt ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Today',
+            status: n.isRead ? 'Resolved' : 'Active Unresolved',
+            source: n.message || 'Sensor telemetry trigger',
+            affectedAsset: 'North Field Sector A',
+            recommendedAction: 'Inspect field sensors and trigger manual irrigation override if required.',
+          }));
+          setAlertsList(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch notifications failed, using ecosystem fallback:', e);
+      }
+    }
+    loadAlerts();
+  }, []);
+
+  const rawEcoData = ecoNotifications.map((notif: any) => ({
+    id: notif.id,
+    title: notif.title,
+    severity: notif.type === 'error' ? 'Critical' : notif.type === 'warning' ? 'High' : 'Medium',
+    category: notif.category || 'Telemetry',
+    timestamp: notif.timestamp || 'Today',
+    status: notif.read ? 'Resolved' : 'Active Unresolved',
+    source: notif.message,
+    affectedAsset: 'North Field Sector A',
+    recommendedAction: 'Inspect field sensors and trigger manual irrigation override if required.',
   }));
 
-  const filteredAlerts = alertData.filter(a => {
+  const alertData = alertsList.length > 0 ? alertsList : rawEcoData;
+
+  const filteredAlerts = alertData.filter((a: any) => {
     const matchesSearch = a.title.toLowerCase().includes(searchQuery.toLowerCase()) || a.id.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesSev = severityFilter === 'All' || a.severity === severityFilter;
     return matchesSearch && matchesSev;
@@ -36,37 +66,34 @@ export default function AlertsPage() {
 
   const columns = [
     { id: 'id', label: 'Alert ID', accessor: (item: any) => item.id, sortable: true },
+    { id: 'title', label: 'Alert Headline', accessor: (item: any) => item.title, sortable: true },
     {
       id: 'severity',
       label: 'Severity',
       sortable: true,
-      accessor: (item: any) => {
-        let statusColor: StatusVariant = 'info';
-        if (item.severity === 'Critical') statusColor = 'danger';
-        if (item.severity === 'High') statusColor = 'warning';
-        return <StatusBadge status={statusColor} label={item.severity} />;
-      },
+      accessor: (item: any) => (
+        <StatusBadge status={item.severity === 'Critical' ? 'danger' : 'warning'} label={item.severity} />
+      ),
     },
     { id: 'category', label: 'Category', accessor: (item: any) => item.category, sortable: true },
-    { id: 'title', label: 'Alert Title', accessor: (item: any) => item.title },
-    { id: 'source', label: 'Trigger Source', accessor: (item: any) => item.source },
-    { id: 'timestamp', label: 'Timestamp', accessor: (item: any) => item.timestamp, sortable: true },
+    { id: 'timestamp', label: 'Timestamp', accessor: (item: any) => item.timestamp },
     {
       id: 'status',
       label: 'Status',
-      sortable: true,
-      accessor: (item: any) => <StatusBadge status={item.status === 'Resolved' ? 'success' : 'danger'} label={item.status} />,
+      accessor: (item: any) => (
+        <StatusBadge status={item.status === 'Resolved' ? 'success' : 'danger'} label={item.status} />
+      ),
     },
   ];
 
   const mainTabs = [
     {
-      id: 'console',
-      label: 'Active Alert Console',
+      id: 'active',
+      label: 'Active Incident Alerts',
       icon: <Bell size={18} />,
       badge: filteredAlerts.length,
       content: (
-        <DataStateWrapper isEmpty={filteredAlerts.length === 0} emptyTitle="No alerts matching criteria">
+        <DataStateWrapper isEmpty={filteredAlerts.length === 0} emptyTitle="No incident alerts found">
           <DataTable
             columns={columns}
             data={filteredAlerts}
@@ -80,32 +107,15 @@ export default function AlertsPage() {
         </DataStateWrapper>
       ),
     },
-    {
-      id: 'weather',
-      label: 'Weather & Telemetry Alerts',
-      icon: <CloudRain size={18} />,
-      content: (
-        <DataTable
-          columns={columns}
-          data={filteredAlerts.filter(a => a.category === 'Weather')}
-          searchable={false}
-          onViewDetails={(item: any) => {
-            setSelectedAlert(item);
-            setDrawerTab('overview');
-          }}
-          pageSize={10}
-        />
-      ),
-    },
   ];
 
   return (
     <div className={styles.container}>
       <PageHeader
-        title="Alerts & Command Center"
-        subtitle="System alerts, weather warnings, low inventory notices, and automated dispatch workflows."
+        title="Alerts & Telemetry Incidents"
+        subtitle="Real-time IoT alarm notifications, weather warnings, and critical operational triggers."
         primaryAction={{
-          label: 'Create Alert Rule',
+          label: 'Configure Alert Thresholds',
           icon: <Plus size={16} />,
           onClick: () => setIsRuleModalOpen(true),
         }}
@@ -113,7 +123,7 @@ export default function AlertsPage() {
           {
             label: 'Export Incident Log',
             icon: <Download size={16} />,
-            onClick: () => alert('Exporting incident log...'),
+            onClick: () => toast.success('Exporting alert incident logs to CSV...'),
           },
         ]}
       />
@@ -148,7 +158,6 @@ export default function AlertsPage() {
 
       <TabWorkspace tabs={mainTabs} />
 
-      {/* RICH ALERT DETAIL DRAWER */}
       <DetailDrawer
         isOpen={Boolean(selectedAlert)}
         onClose={() => setSelectedAlert(null)}
@@ -165,7 +174,7 @@ export default function AlertsPage() {
               <button onClick={() => setSelectedAlert(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Alert Resolved')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setSelectedAlert(null); toast.success('Alert marked as resolved!'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Mark Resolved
               </button>
             </div>
@@ -183,7 +192,6 @@ export default function AlertsPage() {
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Triggered at {selectedAlert.timestamp} • Category: {selectedAlert.category}</p>
             </div>
 
-            {/* Sub-Tabs */}
             <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
               {(['overview', 'resolution', 'escalation'] as const).map(tab => (
                 <button
@@ -236,14 +244,13 @@ export default function AlertsPage() {
         )}
       </DetailDrawer>
 
-      {/* CREATE MODAL */}
       <ModalForm
         isOpen={isRuleModalOpen}
         onClose={() => setIsRuleModalOpen(false)}
         title="Configure Alert Threshold Rule"
         onSubmit={() => {
           setIsRuleModalOpen(false);
-          alert('Alert rule configured!');
+          toast.success('Alert threshold rule configured!');
         }}
         submitLabel="Save Rule"
       >
@@ -261,7 +268,7 @@ export default function AlertsPage() {
         onConfirm={() => {
           if (selectedAlert) {
             setSelectedAlert(null);
-            alert(`Alert ${selectedAlert.id} dismissed.`);
+            toast.success(`Alert ${selectedAlert.id} dismissed.`);
           }
         }}
         title="Dismiss Alert?"

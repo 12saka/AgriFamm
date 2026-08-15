@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Sprout, Calendar, Droplets, Sun, Bug, ShieldAlert, TrendingUp, 
   Plus, Search, Filter, Download, ArrowRight, Eye, CheckCircle2, 
-  Trash2, Clock, Camera, FileText, Upload, AlertTriangle, Layers, DollarSign 
+  Trash2, Clock, Camera, FileText, Upload, AlertTriangle, Layers, DollarSign, Edit3 
 } from 'lucide-react';
-import { StatusBadge, DetailDrawer, Input } from '@farmerp/ui';
+import { StatusBadge, DetailDrawer, Input, useToast } from '@farmerp/ui';
 import { 
   PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, 
-  CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields 
+  CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields, ModalShell 
 } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './crops.module.css';
 
 interface CropCycle {
@@ -18,14 +19,14 @@ interface CropCycle {
   name: string;
   fieldId: string;
   fieldName: string;
-  season: string;
   cropName: string;
   variety: string;
   acreage: number;
+  season: string;
   plantingDate: string;
   expectedHarvestDate: string;
-  growthStage: 'Planned' | 'Land Prep' | 'Planted' | 'Germination' | 'Vegetative' | 'Flowering' | 'Maturity' | 'Harvested' | 'Sold';
-  healthStatus: 'Optimal' | 'Pest Warning' | 'Moisture Stress';
+  growthStage: string;
+  healthStatus: 'Optimal' | 'Alert' | 'Warning';
   expectedYieldTons: number;
   currentForecastTons: number;
   inputCostUSD: number;
@@ -36,63 +37,43 @@ interface CropCycle {
 
 const INITIAL_CROPS: CropCycle[] = [
   {
-    id: 'CC-2026-MZ-01',
+    id: 'CROP-001',
     name: 'Hybrid Maize — North Field Alpha',
-    fieldId: 'FLD-MAL-01',
+    fieldId: 'FIELD-001',
     fieldName: 'North Field Alpha',
-    season: '2026 Long Rains',
     cropName: 'Maize',
-    variety: 'SC 719 Hybrid White Maize',
+    variety: 'Pioneer H-32 Hybrid',
     acreage: 45,
+    season: '2026 Long Rains',
     plantingDate: '2026-03-15',
     expectedHarvestDate: '2026-08-20',
-    growthStage: 'Vegetative',
-    healthStatus: 'Pest Warning',
+    growthStage: 'Maturity',
+    healthStatus: 'Optimal',
     expectedYieldTons: 18.0,
-    currentForecastTons: 17.2,
+    currentForecastTons: 18.5,
     inputCostUSD: 4200,
     expectedRevenueUSD: 15300,
     soilType: 'Deep Volcanic Loam',
-    agronomist: 'Timothy Kipsorem (Senior Agronomist)',
-  },
-  {
-    id: 'CC-2026-TEA-02',
-    name: 'Clonal Tea — Kericho Estate Sector 4',
-    fieldId: 'FLD-KER-04',
-    fieldName: 'Kericho Sector 4',
-    season: 'Perennial 2026',
-    cropName: 'Tea',
-    variety: 'TRFK 306 Purple Tea',
-    acreage: 120,
-    plantingDate: '2022-01-10',
-    expectedHarvestDate: 'Continuous Plucking',
-    growthStage: 'Maturity',
-    healthStatus: 'Optimal',
-    expectedYieldTons: 64.0,
-    currentForecastTons: 66.5,
-    inputCostUSD: 12400,
-    expectedRevenueUSD: 48000,
-    soilType: 'Acidic High Altitude Red Silt',
     agronomist: 'Dr. Sarah Jenkins',
   },
   {
     id: 'CC-2026-BAR-03',
     name: 'Malting Barley — Silo Hill Gamma',
     fieldId: 'FLD-MAL-03',
-    fieldName: 'Silo Hill Gamma',
-    season: '2026 Long Rains',
-    cropName: 'Barley',
-    variety: 'Planet Malting Variety',
+    fieldName: 'Silo Hill Sector Gamma',
+    cropName: 'Malting Barley',
+    variety: 'Planet Certified Seed',
     acreage: 60,
+    season: '2026 Season B',
     plantingDate: '2026-04-01',
     expectedHarvestDate: '2026-09-10',
-    growthStage: 'Flowering',
+    growthStage: 'Vegetative',
     healthStatus: 'Optimal',
-    expectedYieldTons: 22.5,
-    currentForecastTons: 23.0,
-    inputCostUSD: 5100,
-    expectedRevenueUSD: 18900,
-    soilType: 'Well-Drained Clay Loam',
+    expectedYieldTons: 65.0,
+    currentForecastTons: 66.5,
+    inputCostUSD: 12400,
+    expectedRevenueUSD: 48000,
+    soilType: 'Acidic High Altitude Red Silt',
     agronomist: 'Timothy Kipsorem',
   },
 ];
@@ -100,9 +81,50 @@ const INITIAL_CROPS: CropCycle[] = [
 const STAGES = ['Planned', 'Land Prep', 'Planted', 'Germination', 'Vegetative', 'Flowering', 'Maturity', 'Harvested', 'Sold'];
 
 export default function CropsPage() {
+  const toast = useToast();
   const [crops, setCrops] = useState<CropCycle[]>(INITIAL_CROPS);
   const [selectedCrop, setSelectedCrop] = useState<CropCycle>(INITIAL_CROPS[0]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    async function loadCrops() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('crops');
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (rawList) {
+          const mapped: CropCycle[] = rawList.map((c: any) => ({
+            id: c.id,
+            name: `${c.cropType || c.name || 'Crop'} — ${c.field?.name || 'Parcel'}`,
+            fieldId: c.fieldId || 'FIELD-001',
+            fieldName: c.field?.name || 'Parcel',
+            cropName: c.cropType || c.name || 'Maize',
+            variety: c.variety || 'Hybrid-32',
+            acreage: c.acreage || c.field?.size || 45,
+            season: c.season || '2026 Season',
+            plantingDate: c.plantedAt ? new Date(c.plantedAt).toISOString().substring(0, 10) : '2026-03-15',
+            expectedHarvestDate: c.expectedHarvestDate ? new Date(c.expectedHarvestDate).toISOString().substring(0, 10) : '2026-08-20',
+            growthStage: c.status || 'Vegetative',
+            healthStatus: (c.status === 'HEALTHY' || c.status === 'PLANTED' ? 'Optimal' : c.status === 'ATTENTION' ? 'Alert' : 'Warning') as any,
+            expectedYieldTons: c.expectedYield || 18.0,
+            currentForecastTons: c.actualYield || c.expectedYield || 18.5,
+            inputCostUSD: 4200,
+            expectedRevenueUSD: 15300,
+            soilType: 'Volcanic Loam',
+            agronomist: c.agronomist || 'Field Supervisor',
+          }));
+          setCrops(mapped);
+          if (mapped.length > 0) setSelectedCrop(mapped[0]);
+        }
+      } catch (e) {
+        console.warn('Backend fetch crops failed, fallback to client defaults:', e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCrops();
+  }, []);
   const [drawerTab, setDrawerTab] = useState<'overview' | 'growth' | 'inputs' | 'scouting' | 'irrigation' | 'yield' | 'harvest' | 'finance' | 'docs' | 'timeline'>('overview');
 
   // Drawers
@@ -112,6 +134,142 @@ export default function CropsPage() {
   const [isScoutingOpen, setIsScoutingOpen] = useState(false);
   const [isHarvestOpen, setIsHarvestOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+
+  // Crop Form State for Autopick & Clear
+  const [editingCrop, setEditingCrop] = useState<CropCycle | null>(null);
+  const [cropForm, setCropForm] = useState({
+    cropName: '',
+    variety: '',
+    fieldName: '',
+    acreage: 45,
+    plantingDate: '',
+    expectedHarvestDate: '',
+    growthStage: 'Vegetative',
+    expectedYieldTons: 18.0,
+    inputCostUSD: 4200,
+    expectedRevenueUSD: 15300,
+    agronomist: 'Timothy Kipsorem',
+  });
+
+  const handleOpenCreateCropModal = () => {
+    setEditingCrop(null);
+    setCropForm({
+      cropName: 'Maize',
+      variety: 'SC 719 Hybrid White Maize',
+      fieldName: 'North Field Alpha',
+      acreage: 45,
+      plantingDate: new Date().toISOString().substring(0, 10),
+      expectedHarvestDate: '2026-08-20',
+      growthStage: 'Planted',
+      expectedYieldTons: 18.0,
+      inputCostUSD: 4200,
+      expectedRevenueUSD: 15300,
+      agronomist: 'Timothy Kipsorem',
+    });
+    setIsAddCycleOpen(true);
+  };
+
+  const handleOpenEditCropModal = (crop: CropCycle) => {
+    setEditingCrop(crop);
+    setCropForm({
+      cropName: crop.cropName,
+      variety: crop.variety,
+      fieldName: crop.fieldName,
+      acreage: crop.acreage,
+      plantingDate: crop.plantingDate,
+      expectedHarvestDate: crop.expectedHarvestDate,
+      growthStage: crop.growthStage,
+      expectedYieldTons: crop.expectedYieldTons,
+      inputCostUSD: crop.inputCostUSD,
+      expectedRevenueUSD: crop.expectedRevenueUSD,
+      agronomist: crop.agronomist,
+    });
+    setIsAddCycleOpen(true);
+  };
+
+  const handleSaveCropSubmit = async () => {
+    if (!cropForm.cropName.trim()) {
+      toast.error('Crop Name is required.');
+      return;
+    }
+
+    if (editingCrop) {
+      try {
+        if (editingCrop.id && !editingCrop.id.startsWith('CROP-')) {
+          await api.patch(`crops/${editingCrop.id}`, {
+            cropType: cropForm.cropName,
+            variety: cropForm.variety,
+            stage: cropForm.growthStage,
+            plantingDate: cropForm.plantingDate,
+            expectedHarvest: cropForm.expectedHarvestDate,
+            expectedYield: cropForm.expectedYieldTons,
+          });
+        }
+
+        const updatedCrop: CropCycle = {
+          ...editingCrop,
+          name: `${cropForm.cropName} — ${cropForm.fieldName}`,
+          cropName: cropForm.cropName,
+          variety: cropForm.variety,
+          fieldName: cropForm.fieldName,
+          acreage: Number(cropForm.acreage) || 45,
+          plantingDate: cropForm.plantingDate,
+          expectedHarvestDate: cropForm.expectedHarvestDate,
+          growthStage: cropForm.growthStage,
+          expectedYieldTons: Number(cropForm.expectedYieldTons) || 18.0,
+          currentForecastTons: Number(cropForm.expectedYieldTons) || 18.0,
+          inputCostUSD: Number(cropForm.inputCostUSD) || 4200,
+          expectedRevenueUSD: Number(cropForm.expectedRevenueUSD) || 15300,
+          agronomist: cropForm.agronomist,
+        };
+
+        setCrops(prev => prev.map(c => (c.id === editingCrop.id ? updatedCrop : c)));
+        if (selectedCrop?.id === editingCrop.id) setSelectedCrop(updatedCrop);
+        setIsAddCycleOpen(false);
+        toast.success(`Crop cycle "${updatedCrop.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update crop cycle: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('crops', {
+          cropType: cropForm.cropName,
+          variety: cropForm.variety,
+          stage: cropForm.growthStage,
+          plantingDate: cropForm.plantingDate,
+          expectedHarvest: cropForm.expectedHarvestDate,
+          expectedYield: Number(cropForm.expectedYieldTons) || 18.0,
+        });
+
+        const newCrop: CropCycle = {
+          id: created?.id || `CROP-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          name: `${cropForm.cropName} — ${cropForm.fieldName}`,
+          fieldId: 'FIELD-001',
+          fieldName: cropForm.fieldName,
+          cropName: cropForm.cropName,
+          variety: cropForm.variety,
+          acreage: Number(cropForm.acreage) || 45,
+          season: '2026 Season',
+          plantingDate: cropForm.plantingDate,
+          expectedHarvestDate: cropForm.expectedHarvestDate,
+          growthStage: cropForm.growthStage,
+          healthStatus: 'Optimal',
+          expectedYieldTons: Number(cropForm.expectedYieldTons) || 18.0,
+          currentForecastTons: Number(cropForm.expectedYieldTons) || 18.0,
+          inputCostUSD: Number(cropForm.inputCostUSD) || 4200,
+          expectedRevenueUSD: Number(cropForm.expectedRevenueUSD) || 15300,
+          soilType: 'Volcanic Loam',
+          agronomist: cropForm.agronomist,
+        };
+
+        setCrops(prev => [newCrop, ...prev]);
+        setIsAddCycleOpen(false);
+        toast.success(`Crop cycle "${newCrop.name}" established successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to create crop cycle: ' + (e.message || 'Error'));
+      }
+    }
+  };
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -133,7 +291,7 @@ export default function CropsPage() {
           primaryAction={{
             label: 'Add Crop Cycle',
             icon: <Plus size={16} />,
-            onClick: () => setIsAddCycleOpen(true),
+            onClick: handleOpenCreateCropModal,
           }}
         />
 
@@ -246,12 +404,22 @@ export default function CropsPage() {
           title={selectedCrop ? selectedCrop.name : 'Crop Cycle Workspace'}
           footer={
             <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-              <button
-                onClick={() => setDeleteConfirmOpen(true)}
-                style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-              >
-                <Trash2 size={14} /> Archive Cycle
-              </button>
+                <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
+                  <button
+                    onClick={() => { setDrawerOpen(false); handleOpenEditCropModal(selectedCrop); }}
+                    className={styles.actionBtn}
+                    style={{ flex: 1, background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    <Edit3 size={14} style={{ display: 'inline', marginRight: '6px' }} /> Edit Crop Cycle Credentials
+                  </button>
+                  <button
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    className={styles.actionBtn}
+                    style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Archive
+                  </button>
+                </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                   Close
@@ -378,56 +546,184 @@ export default function CropsPage() {
                   </div>
                 </div>
               )}
+
+              {drawerTab === 'irrigation' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>IRRIGATION SCHEDULE & WATER LOG</span>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid var(--border-subtle)' }}>
+                      <span>System: <strong>Drip Irrigation System (Zone 4)</strong></span>
+                      <StatusBadge status="success" label="Active Automated" />
+                    </div>
+                    <p style={{ margin: '8px 0 0 0', color: 'var(--text-secondary)' }}>• Daily Water Allocation: 14.5 m³/acre • Next Irrigation Cycle: 06:00 AM Tomorrow</p>
+                    <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)' }}>• Soil Moisture Probe #4: 34% Volumetric Water Content (Optimal range: 30-40%)</p>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === 'yield' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>YIELD FORECAST & METRICS</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>CURRENT YIELD FORECAST</span>
+                      <strong style={{ display: 'block', color: 'var(--color-primary-light)', fontSize: '1.2rem' }}>{selectedCrop.currentForecastTons} Tons</strong>
+                    </div>
+                    <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>YIELD / ACRE</span>
+                      <strong style={{ display: 'block', color: 'var(--text-primary)', fontSize: '1.2rem' }}>{(selectedCrop.currentForecastTons / selectedCrop.acreage * 1000).toFixed(0)} kg / acre</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === 'harvest' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>HARVEST LOGS & DESTINATIONS</span>
+                    <button className={styles.actionBtn} onClick={() => setIsHarvestOpen(true)}>+ Record Harvest Event</button>
+                  </div>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)' }}>• Expected Target Harvest Date: <strong>{selectedCrop.expectedHarvestDate}</strong></p>
+                    <p style={{ margin: '4px 0 0 0', color: 'var(--text-secondary)' }}>• Allocated Storage: Main Grain Silo #2 (Capacity reserved: {selectedCrop.currentForecastTons} Tons)</p>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === 'docs' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>LINKED CROP CYCLE DOCUMENTS</span>
+                  <div style={{ background: 'var(--bg-base)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
+                    <p style={{ margin: 0, color: 'var(--text-primary)' }}>📄 Seed Certificate (Pioneer H-32 Hybrid Lot #KE-9901)</p>
+                    <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>📄 Soil Chemical Test Report (Nakuru Regional Agronomy Lab)</p>
+                  </div>
+                </div>
+              )}
+
+              {drawerTab === 'timeline' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>CROP CYCLE ACTIVITY TIMELINE</span>
+                  <div style={{ borderLeft: '2px solid var(--color-primary)', paddingLeft: '12px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8rem' }}>
+                    <div>
+                      <strong style={{ color: 'var(--text-primary)' }}>{selectedCrop.plantingDate}</strong>
+                      <p style={{ margin: 0, color: 'var(--text-muted)' }}>Crop planted at {selectedCrop.fieldName} ({selectedCrop.acreage} acres)</p>
+                    </div>
+                    <div>
+                      <strong style={{ color: 'var(--text-primary)' }}>2026-07-28</strong>
+                      <p style={{ margin: 0, color: 'var(--text-muted)' }}>Scouting report logged: Fall Armyworm risk 84%</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </DetailDrawer>
 
-        {/* CONTEXT-AWARE ADD CROP CYCLE DRAWER */}
-        <CreateDrawer
+        {/* CENTERED EDIT / CREATE CROP CYCLE MODAL */}
+        <ModalShell
           isOpen={isAddCycleOpen}
           onClose={() => setIsAddCycleOpen(false)}
-          title="Create New Crop Cycle"
-          subtitle="Establish a new crop production cycle linked to an active field parcel and season."
-          onSubmit={() => {
-            setIsAddCycleOpen(false);
-            alert('New Crop Cycle created with context auto-fill!');
-          }}
-          submitLabel="Create Crop Cycle"
+          title={editingCrop ? `Edit Crop Cycle: ${editingCrop.name}` : "Create New Crop Cycle"}
+          subtitle={editingCrop ? "Update variety, planting schedule, and growth parameters." : "Establish a new crop production cycle linked to an active field parcel and season."}
+          footer={
+            <>
+              <button onClick={() => setIsAddCycleOpen(false)} className={styles.cancelBtn}>
+                Cancel
+              </button>
+              <button onClick={handleSaveCropSubmit} className={styles.saveBtn}>
+                {editingCrop ? 'Save Changes' : 'Create Crop Cycle'}
+              </button>
+            </>
+          }
         >
-          <ContextChips
-            items={[
-              { label: 'Farm Estate', value: 'Malibu HQ Estate' },
-              { label: 'Field Parcel', value: 'North Field Alpha (45 Acres)' },
-              { label: 'Active Season', value: '2026 Long Rains' },
-              { label: 'Soil Type', value: 'Deep Volcanic Loam' },
-            ]}
-          />
-
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <Input id="crop-name" label="Crop Cycle Title" placeholder="e.g. Hybrid Maize — North Field Alpha" />
-            <Input id="crop-var" label="Crop Variety" placeholder="e.g. SC 719 Hybrid White Maize" />
-            <Input id="crop-plant" label="Planting Date" placeholder="2026-03-15" />
-            <Input id="crop-harv" label="Expected Harvest Date" placeholder="2026-08-20" />
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Crop Name *</label>
+              <input 
+                type="text" 
+                value={cropForm.cropName} 
+                onChange={e => setCropForm({ ...cropForm, cropName: e.target.value })}
+                placeholder="e.g. Maize"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Crop Variety</label>
+              <input 
+                type="text" 
+                value={cropForm.variety} 
+                onChange={e => setCropForm({ ...cropForm, variety: e.target.value })}
+                placeholder="e.g. SC 719 Hybrid White Maize"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Field Parcel Name</label>
+              <input 
+                type="text" 
+                value={cropForm.fieldName} 
+                onChange={e => setCropForm({ ...cropForm, fieldName: e.target.value })}
+                placeholder="e.g. North Field Alpha"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Acreage (Acres)</label>
+              <input 
+                type="number" 
+                value={cropForm.acreage} 
+                onChange={e => setCropForm({ ...cropForm, acreage: parseFloat(e.target.value) || 0 })}
+                placeholder="45"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Planting Date</label>
+              <input 
+                type="date" 
+                value={cropForm.plantingDate} 
+                onChange={e => setCropForm({ ...cropForm, plantingDate: e.target.value })}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Expected Harvest Date</label>
+              <input 
+                type="date" 
+                value={cropForm.expectedHarvestDate} 
+                onChange={e => setCropForm({ ...cropForm, expectedHarvestDate: e.target.value })}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Growth Stage</label>
+              <select 
+                value={cropForm.growthStage} 
+                onChange={e => setCropForm({ ...cropForm, growthStage: e.target.value })}
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              >
+                {STAGES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Forecast Yield (Tons)</label>
+              <input 
+                type="number" 
+                value={cropForm.expectedYieldTons} 
+                onChange={e => setCropForm({ ...cropForm, expectedYieldTons: parseFloat(e.target.value) || 0 })}
+                placeholder="18.0"
+                style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+              />
+            </div>
           </div>
-
-          <SmartSelect
-            id="crop-stage-select"
-            label="Initial Growth Stage"
-            value="Planted"
-            onChange={() => {}}
-            options={STAGES.map(s => ({ value: s, label: s, metaText: `Stage ${STAGES.indexOf(s) + 1}` }))}
-          />
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <AutoField label="Target Yield Forecast" value="18.0 Tons (400 kg/acre)" highlight />
-            <AutoField label="Assigned Agronomist" value="Timothy Kipsorem (Senior Agronomist)" />
-          </div>
-
-          <AdvancedFields title="Seed Rate, Target Revenue & Overrides">
-            <Input id="crop-seed-rate" label="Seed Rate (kg/acre)" placeholder="e.g. 10 kg / acre" />
-            <Input id="crop-rev" label="Expected Revenue ($)" placeholder="15300" />
-          </AdvancedFields>
-        </CreateDrawer>
+        </ModalShell>
 
         {/* FERTILIZER APPLICATION DRAWER */}
         <CreateDrawer
@@ -436,7 +732,7 @@ export default function CropsPage() {
           title="Record Fertilizer / Chemical Application"
           onSubmit={() => {
             setIsFertilizerOpen(false);
-            alert('Fertilizer application logged and stock deducted from store inventory!');
+            toast.success('Fertilizer application logged and inventory stock deducted!');
           }}
           submitLabel="Deduct & Log Application"
         >
@@ -493,7 +789,7 @@ export default function CropsPage() {
           title="Log Field Scouting & Leaf Inspection"
           onSubmit={() => {
             setIsScoutingOpen(false);
-            alert('Scouting report logged into crop cycle telemetry!');
+            toast.success('Scouting inspection report recorded into telemetry log!');
           }}
           submitLabel="Log Scouting Inspection"
         >
@@ -535,7 +831,7 @@ export default function CropsPage() {
           title="Record Harvest Workflow"
           onSubmit={() => {
             setIsHarvestOpen(false);
-            alert('Harvest event recorded and produce transferred to Grain Silo #2!');
+            toast.success('Harvest event recorded and produce transferred to storage!');
           }}
           submitLabel="Complete Harvest Record"
         >
@@ -581,7 +877,7 @@ export default function CropsPage() {
           onConfirm={() => {
             setCrops(prev => prev.filter(c => c.id !== selectedCrop.id));
             setDrawerOpen(false);
-            alert(`Crop cycle ${selectedCrop.name} archived.`);
+            toast.success(`Crop cycle ${selectedCrop.name} archived.`);
           }}
           title="Archive Crop Cycle?"
           description="Are you sure you want to archive this crop cycle? Historical yield and input logs will be preserved."

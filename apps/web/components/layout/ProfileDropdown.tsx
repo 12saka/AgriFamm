@@ -8,7 +8,9 @@ import styles from './ProfileDropdown.module.css';
 
 export const ProfileDropdown: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [displayName, setDisplayName] = useState('Timothy Kipsorem');
+  const [displayName, setDisplayName] = useState('Farm Owner');
+  const [displayEmail, setDisplayEmail] = useState('farmer@agrifamm.com');
+  const [farmName, setFarmName] = useState('Enterprise Farm');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -17,11 +19,20 @@ export const ProfileDropdown: React.FC = () => {
   const loadProfile = useCallback(() => {
     if (typeof window !== 'undefined') {
       const savedName = localStorage.getItem('agrifamm_farmer_name');
+      const savedEmail = localStorage.getItem('agrifamm_user_email');
       const savedAvatar = localStorage.getItem('agrifamm_user_avatar');
+      const savedFarm = localStorage.getItem('agrifamm_farm_name');
+
       if (savedName) setDisplayName(savedName);
       else if (user?.name) setDisplayName(user.name);
 
+      if (savedEmail) setDisplayEmail(savedEmail);
+      else if (user?.email) setDisplayEmail(user.email);
+
       if (savedAvatar) setAvatarUrl(savedAvatar);
+      else if ((user as any)?.avatarUrl) setAvatarUrl((user as any).avatarUrl);
+
+      if (savedFarm) setFarmName(savedFarm);
     }
   }, [user]);
 
@@ -74,10 +85,11 @@ export const ProfileDropdown: React.FC = () => {
             </div>
             <div className={styles.userInfo}>
               <span className={styles.userName}>{displayName}</span>
-              <span className={styles.userRole}>{user?.role || 'Farm Owner'} • Malibu Farm</span>
-              <div className={styles.userStatus}>
+              <span className={styles.userRole}>{displayEmail}</span>
+              <span className={styles.userRole} style={{ marginTop: '2px', color: 'var(--color-primary-light)' }}>{user?.role || 'Farm Owner'} • {farmName}</span>
+              <div className={styles.userStatus} style={{ marginTop: '4px' }}>
                 <span className={styles.userStatusDot}></span>
-                Online
+                Logged In & Active
               </div>
             </div>
           </div>
@@ -99,12 +111,15 @@ export const ProfileDropdown: React.FC = () => {
             <div className={styles.divider}></div>
 
             <button 
-              onClick={() => { setIsOpen(false); logout(); }} 
+              onClick={() => { 
+                setIsOpen(false); 
+                logout(); 
+              }} 
               className={`${styles.menuItem} ${styles.logoutItem}`}
-              style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer' }}
+              style={{ width: '100%', textAlign: 'left', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '8px', cursor: 'pointer', padding: '8px 12px', fontWeight: 700, marginTop: '4px' }}
             >
-              <span className={styles.menuItemIcon}><LogOut size={16} /></span>
-              Logout
+              <span className={styles.menuItemIcon}><LogOut size={16} style={{ color: '#EF4444' }} /></span>
+              Sign Out / Logout
             </button>
           </div>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
@@ -9,12 +9,17 @@ import {
   CheckSquare, Sparkles, Sliders, DollarSign, HeartPulse, Check
 } from 'lucide-react';
 import { KPICard, Card, StatusBadge, Button } from '@farmerp/ui';
+import { api } from '../../services/api';
+import { useAuth } from '../../hooks/useAuth';
 import styles from './dashboard.module.css';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [farmerName, setFarmerName] = useState('Timothy');
-  const [activeFarm, setActiveFarm] = useState('Malibu Farm');
+  const { user } = useAuth();
+
+  const [farmerName, setFarmerName] = useState('Farmer');
+  const [activeFarm, setActiveFarm] = useState('Enterprise Farm');
+  const [overview, setOverview] = useState<any>(null);
   const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({
     'task-1': false,
     'task-2': false,
@@ -22,9 +27,45 @@ export default function DashboardPage() {
     'task-4': false,
   });
 
+  const syncProfile = () => {
+    if (typeof window !== 'undefined') {
+      const savedName = localStorage.getItem('agrifamm_farmer_name');
+      const savedFarm = localStorage.getItem('agrifamm_farm_name');
+      if (savedName) setFarmerName(savedName);
+      else if (user?.name) setFarmerName(user.name);
+
+      if (savedFarm) setActiveFarm(savedFarm);
+    }
+  };
+
+  useEffect(() => {
+    syncProfile();
+    window.addEventListener('agrifamm_profile_updated', syncProfile);
+    return () => window.removeEventListener('agrifamm_profile_updated', syncProfile);
+  }, [user]);
+
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        // Backend now handles tenant isolation via JWT - no need to pass farmId
+        const data: any = await api.get('dashboard/overview');
+        if (data) {
+          setOverview(data);
+          if (data.farmName) setActiveFarm(data.farmName);
+          if (data.ownerName) setFarmerName(data.ownerName);
+        }
+      } catch (e) {
+        console.warn('Backend fetch dashboard overview failed, using isolated metrics:', e);
+      }
+    }
+    loadDashboard();
+  }, []);
+
   const toggleTask = (id: string) => {
     setCompletedTasks(prev => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const kpi = overview?.kpi || {};
 
   return (
     <div className={styles.dashboard}>
@@ -32,28 +73,28 @@ export default function DashboardPage() {
       <div className={styles.heroBanner}>
         <div className={styles.heroLeft}>
           <h1 className={styles.heroGreeting}>Good morning, {farmerName}! 👋</h1>
-          <p className={styles.heroSubtext}>Here's what's happening on your farm today.</p>
+          <p className={styles.heroSubtext}>Here's what's happening on {activeFarm} today.</p>
 
           <div className={styles.heroChips}>
             <div className={styles.chipItem} onClick={() => router.push('/farms')}>
               <MapPin className="w-4 h-4 text-emerald-400" />
-              <span><strong>110 ha</strong> Total Land</span>
+              <span><strong>{kpi.totalLand || 50} ha</strong> Total Land</span>
             </div>
             <div className={styles.chipItem} onClick={() => router.push('/fields')}>
               <Warehouse className="w-4 h-4 text-emerald-400" />
-              <span><strong>6</strong> Fields</span>
+              <span><strong>{kpi.activeFields ?? 0}</strong> Fields</span>
             </div>
             <div className={styles.chipItem} onClick={() => router.push('/crops')}>
               <Sprout className="w-4 h-4 text-emerald-400" />
-              <span><strong>3</strong> Crops</span>
+              <span><strong>{kpi.activeCropCycles ?? 0}</strong> Crops</span>
             </div>
             <div className={styles.chipItem} onClick={() => router.push('/livestock')}>
               <Beef className="w-4 h-4 text-emerald-400" />
-              <span><strong>42</strong> Livestock</span>
+              <span><strong>{kpi.totalHerdSize ?? 0}</strong> Livestock</span>
             </div>
             <div className={styles.chipItem} onClick={() => router.push('/workforce')}>
               <Users className="w-4 h-4 text-emerald-400" />
-              <span><strong>8</strong> Workers</span>
+              <span><strong>{kpi.fleetSize ?? 0}</strong> Personnel</span>
             </div>
           </div>
         </div>
@@ -96,7 +137,7 @@ export default function DashboardPage() {
               <DollarSign className="w-4 h-4 text-emerald-600" />
             </div>
           </div>
-          <div className={styles.metricValue}>$14,200.00</div>
+          <div className={styles.metricValue}>KES {(kpi.totalIncomeKES ?? 0).toLocaleString()}</div>
           <div className={styles.metricFooter}>
             <span className={styles.trendPositive}><TrendingUp className="w-3.5 h-3.5 inline mr-1" />+12.5%</span>
             <span className={styles.trendLabel}>vs last month</span>
@@ -119,7 +160,7 @@ export default function DashboardPage() {
               <DollarSign className="w-4 h-4 text-rose-600" />
             </div>
           </div>
-          <div className={styles.metricValue}>$5,400.00</div>
+          <div className={styles.metricValue}>KES {(kpi.totalExpenseKES ?? 0).toLocaleString()}</div>
           <div className={styles.metricFooter}>
             <span className={styles.trendNegative}><TrendingUp className="w-3.5 h-3.5 inline mr-1" />+8.3%</span>
             <span className={styles.trendLabel}>vs last month</span>
@@ -142,7 +183,7 @@ export default function DashboardPage() {
               <TrendingUp className="w-4 h-4 text-teal-600" />
             </div>
           </div>
-          <div className={styles.metricValue}>$8,800.00</div>
+          <div className={styles.metricValue}>KES {(kpi.netProfitKES ?? 0).toLocaleString()}</div>
           <div className={styles.metricFooter}>
             <span className={styles.trendPositive}><TrendingUp className="w-3.5 h-3.5 inline mr-1" />+18.7%</span>
             <span className={styles.trendLabel}>vs last month</span>
@@ -165,7 +206,7 @@ export default function DashboardPage() {
               <Sprout className="w-4 h-4 text-emerald-600" />
             </div>
           </div>
-          <div className={styles.metricValue}>24.6 <span className={styles.metricUnit}>ton</span></div>
+          <div className={styles.metricValue}>{kpi.activeCropCycles ?? 0} <span className={styles.metricUnit}>cycles</span></div>
           <div className={styles.metricFooter}>
             <span className={styles.trendPositive}><TrendingUp className="w-3.5 h-3.5 inline mr-1" />+15.2%</span>
             <span className={styles.trendLabel}>vs last season</span>
@@ -188,7 +229,7 @@ export default function DashboardPage() {
               <HeartPulse className="w-4 h-4 text-emerald-600" />
             </div>
           </div>
-          <div className={styles.metricValue}>92%</div>
+          <div className={styles.metricValue}>{kpi.livestockHealthRate ?? '0%'}</div>
           <div className={styles.metricFooter}>
             <span className={styles.trendPositive}><TrendingUp className="w-3.5 h-3.5 inline mr-1" />+6.4%</span>
             <span className={styles.trendLabel}>vs last month</span>

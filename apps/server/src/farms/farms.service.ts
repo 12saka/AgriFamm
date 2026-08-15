@@ -8,13 +8,34 @@ export class FarmsService {
   async create(ownerId: string, data: any) {
     return this.prisma.farm.create({
       data: {
-        name: data.name,
-        location: data.location,
-        size: parseFloat(data.size),
-        description: data.description,
+        name: data.name || 'Primary Farm Estate',
+        location: data.location || 'Nakuru, Kenya',
+        size: parseFloat(data.size || '50'),
+        description: data.description || 'Enterprise Agriculture Farm',
         ownerId,
       },
     });
+  }
+
+  async onboardFarm(ownerId: string, data: any) {
+    // Check if user already has a farm
+    const existing = await this.prisma.farm.findFirst({
+      where: { ownerId },
+    });
+
+    if (existing) {
+      return this.prisma.farm.update({
+        where: { id: existing.id },
+        data: {
+          name: data.name || existing.name,
+          location: data.location || existing.location,
+          size: data.size ? parseFloat(data.size) : existing.size,
+          description: data.description || existing.description,
+        },
+      });
+    }
+
+    return this.create(ownerId, data);
   }
 
   async findAll(ownerId: string) {
@@ -31,6 +52,7 @@ export class FarmsService {
           },
         },
       },
+      orderBy: { createdAt: 'desc' },
     });
   }
 

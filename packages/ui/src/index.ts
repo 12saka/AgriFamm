@@ -10,3 +10,4 @@ export * from './TabWorkspace';
 export * from './ModalForm';
 export * from './DetailDrawer';
 export * from './DataTable';
+export * from './Toast';

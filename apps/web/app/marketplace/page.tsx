@@ -7,7 +7,7 @@ import {
   RefreshCw, CheckCircle2, ShieldCheck, Tag, Star, Award, Building, FileText,
   Truck, ArrowRightLeft, QrCode, Sparkles
 } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, ModalForm, StatusBadge, Card, Input } from '@farmerp/ui';
+import { KPICard, TabWorkspace, DataTable, ModalForm, StatusBadge, Card, Input, useToast } from '@farmerp/ui';
 import styles from './marketplace.module.css';
 
 interface MarketListing {
@@ -28,26 +28,16 @@ interface CustomerRecord {
   id: string;
   name: string;
   company: string;
-  type: 'Wholesaler' | 'Retailer' | 'Processor' | 'Exporter';
   phone: string;
   email: string;
-  ordersCount: number;
+  totalOrders?: number;
+  ordersCount?: number;
   totalSpent: string;
-  status: 'VIP Customer' | 'Regular' | 'New Buyer';
+  type: string;
+  status?: string;
 }
 
-interface MarketEntity {
-  id: string;
-  name: string;
-  entityType: 'Exchange Board' | 'Cooperative Hub' | 'Export Clearing House' | 'Wholesale Auction';
-  location: string;
-  contactPerson: string;
-  phone: string;
-  capacity: string;
-  status: 'Operational' | 'Partner';
-}
-
-interface Contract {
+interface MarketContract {
   id: string;
   buyer: string;
   produce: string;
@@ -55,8 +45,10 @@ interface Contract {
   agreedPrice: string;
   deliveryDate: string;
   paymentTerms: string;
-  status: 'Active Contract' | 'Delivered' | 'Pending Deposit';
+  status: string;
 }
+
+type Contract = MarketContract;
 
 interface LogisticsOrder {
   id: string;
@@ -66,7 +58,18 @@ interface LogisticsOrder {
   destination: string;
   cargo: string;
   eta: string;
-  status: 'In Transit' | 'Loaded' | 'Dispatched';
+  status: string;
+}
+
+interface MarketEntity {
+  id: string;
+  name: string;
+  entityType: string;
+  location: string;
+  contactPerson: string;
+  phone: string;
+  capacity: string;
+  status: string;
 }
 
 interface CommodityPrice {
@@ -80,6 +83,7 @@ interface CommodityPrice {
 }
 
 export default function MarketplacePage() {
+  const toast = useToast();
   const [isListingModalOpen, setIsListingModalOpen] = useState(false);
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
   const [isEntityModalOpen, setIsEntityModalOpen] = useState(false);
@@ -133,7 +137,7 @@ export default function MarketplacePage() {
     setIsRefreshingPrices(true);
     setTimeout(() => {
       setIsRefreshingPrices(false);
-      alert('Market commodity prices updated from live exchange APIs!');
+      toast.success('Market commodity prices updated from live exchange APIs!');
     }, 1000);
   };
 
@@ -435,7 +439,7 @@ export default function MarketplacePage() {
 
           setListings([created, ...listings]);
           setIsListingModalOpen(false);
-          alert('Farm produce listing published to marketplace!');
+          toast.success('Farm produce listing published to marketplace!');
         }}
         submitLabel="Publish Listing"
       >
@@ -482,7 +486,7 @@ export default function MarketplacePage() {
 
           setContracts([created, ...contracts]);
           setIsContractModalOpen(false);
-          alert('Forward offtake contract signed and logged!');
+          toast.success('Forward offtake contract signed and logged!');
         }}
         submitLabel="Sign & Save Contract"
       >
@@ -521,7 +525,7 @@ export default function MarketplacePage() {
 
           setCustomers([created, ...customers]);
           setIsCustomerModalOpen(false);
-          alert('Customer record added successfully!');
+          toast.success('Customer record added successfully!');
         }}
         submitLabel="Save Customer"
       >
@@ -569,7 +573,7 @@ export default function MarketplacePage() {
 
           setEntities([created, ...entities]);
           setIsEntityModalOpen(false);
-          alert('Market entity registered successfully!');
+          toast.success('Market entity registered successfully!');
         }}
         submitLabel="Register Entity"
       >

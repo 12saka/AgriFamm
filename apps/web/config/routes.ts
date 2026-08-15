@@ -166,6 +166,15 @@ export const ROUTE_CONFIGS: RouteConfig[] = [
     isProtected: true,
   },
   {
+    path: '/uploads',
+    name: 'Camera & Document Uploads',
+    shortTitle: 'Photos & Uploads',
+    subtitle: 'Capture live crop photographs using device camera and upload farm lab reports.',
+    iconName: 'Camera',
+    category: 'operations',
+    isProtected: true,
+  },
+  {
     path: '/settings',
     name: 'Enterprise Settings',
     shortTitle: 'Settings',

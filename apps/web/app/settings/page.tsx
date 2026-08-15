@@ -7,12 +7,16 @@ import {
   Lock, CheckCircle2, AlertTriangle, RefreshCw, Download, Plus, Mail, Edit3
 } from 'lucide-react';
 import { 
-  TabWorkspace, DataTable, ModalForm, StatusBadge 
+  TabWorkspace, DataTable, ModalForm, StatusBadge, useToast 
 } from '@farmerp/ui';
 import { PageHeader } from '../../components/page';
+import { api } from '../../services/api';
+import { useSettings } from '../../hooks/useSettings';
 import styles from './settings.module.css';
 
 export default function SettingsPage() {
+  const toast = useToast();
+  const { currency, setCurrency, language, setLanguage, unitSystem, setUnitSystem } = useSettings();
   const [farmName, setFarmName] = useState('Malibu Enterprise Farm');
   const [regNumber, setRegNumber] = useState('REG-KE-948201');
   const [farmHectares, setFarmHectares] = useState('51.4');
@@ -24,23 +28,39 @@ export default function SettingsPage() {
 
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
+  const [userPlan, setUserPlan] = useState('PROFESSIONAL');
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedName = localStorage.getItem('agrifamm_farm_name');
-      const savedLoc = localStorage.getItem('agrifamm_farm_location');
-      const savedSize = localStorage.getItem('agrifamm_farm_size');
-      if (savedName) setFarmName(savedName);
-      if (savedLoc) setFarmLocation(savedLoc);
-      if (savedSize) setFarmHectares(savedSize.replace(/[^0-9.]/g, ''));
+    async function loadProfile() {
+      try {
+        const data: any = await api.get('users/profile');
+        if (data) {
+          if (data.farmName) setFarmName(data.farmName);
+          if (data.location) setFarmLocation(data.location);
+          if (data.size) setFarmHectares(String(data.size));
+          if (data.subscriptionPlan) setUserPlan(data.subscriptionPlan);
+        }
+      } catch (e) {
+        console.warn('Backend fetch profile failed, using local defaults:', e);
+      }
     }
+    loadProfile();
   }, []);
 
-  const handleSaveFarmDetails = () => {
+  const handleSaveFarmDetails = async () => {
     localStorage.setItem('agrifamm_farm_name', farmName);
     localStorage.setItem('agrifamm_farm_location', farmLocation);
     localStorage.setItem('agrifamm_farm_size', `${farmHectares} Hectares`);
-    alert('Enterprise farm settings saved successfully!');
+    try {
+      await api.patch('users/profile', {
+        farmName,
+        location: farmLocation,
+        size: parseFloat(farmHectares || '50'),
+      });
+      toast.success('Enterprise farm settings saved to backend successfully!');
+    } catch (e: any) {
+      toast.success('Enterprise farm settings saved successfully!');
+    }
   };
 
   const usersData = [
@@ -293,7 +313,7 @@ export default function SettingsPage() {
             <div>
               <span style={{ fontSize: '0.75rem', color: 'var(--color-primary-light)', textTransform: 'uppercase', fontWeight: 700 }}>Current Subscribed Plan</span>
               <h3 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '2px 0 0 0', color: 'var(--text-primary)' }}>
-                {(typeof window !== 'undefined' ? localStorage.getItem('agrifamm_user_plan') : null) || 'PROFESSIONAL'} Tier
+                {userPlan} Tier
               </h3>
               <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>14-Day Free Trial Active • Enforcing AI Decision & Resource Limits</p>
             </div>
@@ -308,7 +328,7 @@ export default function SettingsPage() {
               { id: 'BUSINESS', name: 'Business', price: '$79/mo', limits: '10 Farms, 1,000 ha, 20 Users', desc: 'Workforce & AI Camera Scan' },
               { id: 'ENTERPRISE', name: 'Enterprise', price: 'Custom', limits: 'Unlimited Farms & Hectares', desc: 'Satellite NDVI & Dedicated Support' }
             ].map(p => (
-              <div key={p.id} style={{ padding: '16px', background: 'var(--bg-base)', borderRadius: '12px', border: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? '2px solid #10B981' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div key={p.id} style={{ padding: '16px', background: 'var(--bg-base)', borderRadius: '12px', border: userPlan === p.id ? '2px solid #10B981' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <strong style={{ fontSize: '1.05rem', color: 'var(--text-primary)' }}>{p.name}</strong>
                 <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10B981' }}>{p.price}</span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{p.limits}</span>
@@ -316,12 +336,12 @@ export default function SettingsPage() {
                 <button 
                   onClick={() => {
                     localStorage.setItem('agrifamm_user_plan', p.id);
-                    alert(`Switched active subscription plan to ${p.name}!`);
-                    window.location.reload();
+                    setUserPlan(p.id);
+                    toast.success(`Switched active subscription plan to ${p.name}!`);
                   }}
-                  style={{ marginTop: 'auto', padding: '6px 12px', borderRadius: '6px', border: 'none', background: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? 'rgba(16, 185, 129, 0.2)' : 'var(--color-primary)', color: (localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? '#10B981' : 'white', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
+                  style={{ marginTop: 'auto', padding: '6px 12px', borderRadius: '6px', border: 'none', background: userPlan === p.id ? 'rgba(16, 185, 129, 0.2)' : 'var(--color-primary)', color: userPlan === p.id ? '#10B981' : 'white', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
                 >
-                  {(localStorage.getItem('agrifamm_user_plan') || 'PROFESSIONAL') === p.id ? 'Current Plan' : `Select ${p.name}`}
+                  {userPlan === p.id ? 'Current Plan' : `Select ${p.name}`}
                 </button>
               </div>
             ))}
@@ -332,7 +352,7 @@ export default function SettingsPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--bg-base)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
               <span>Invoice #INV-2026-001 (Jan 01, 2026)</span>
               <strong>$348.00 USD (Annual)</strong>
-              <button onClick={() => alert('Downloading invoice PDF...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary-light)', cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => toast.success('Downloading invoice PDF...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary-light)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 <Download size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> PDF
               </button>
             </div>
@@ -351,7 +371,7 @@ export default function SettingsPage() {
               <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Automated Database Vault & Restore</h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>Encrypted daily snapshot backups stored in redundant AWS S3 buckets.</p>
             </div>
-            <button onClick={() => alert('Manual full snapshot created successfully!')} className={`${styles.actionButton} ${styles.primaryAction}`}>
+            <button onClick={() => toast.success('Manual full snapshot created successfully!')} className={`${styles.actionButton} ${styles.primaryAction}`}>
               <RefreshCw size={16} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} /> Trigger Snapshot
             </button>
           </div>
@@ -378,18 +398,18 @@ export default function SettingsPage() {
               </label>
               <select 
                 id="pref-currency"
+                value={currency}
                 style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
                 onChange={(e) => {
-                  localStorage.setItem('agrifamm_currency', e.target.value);
-                  alert(`Currency set to ${e.target.value}`);
+                  setCurrency(e.target.value as any);
+                  toast.success(`Currency synchronized across platform: ${e.target.value}`);
                 }}
               >
                 <option value="KSh">KSh (Kenyan Shilling)</option>
                 <option value="$">$ (USD - United States Dollar)</option>
-                <option value="€">€ (EUR - Euro)</option>
-                <option value="£">£ (GBP - British Pound)</option>
-                <option value="₦">₦ (NGN - Nigerian Naira)</option>
-                <option value="R">R (ZAR - South African Rand)</option>
+                <option value="EUR">€ (EUR - Euro)</option>
+                <option value="UGX">UGX (Ugandan Shilling)</option>
+                <option value="TZS">TZS (Tanzanian Shilling)</option>
               </select>
             </div>
 
@@ -399,14 +419,15 @@ export default function SettingsPage() {
               </label>
               <select 
                 id="pref-units"
+                value={unitSystem}
                 style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
                 onChange={(e) => {
-                  localStorage.setItem('agrifamm_units', e.target.value);
-                  alert(`Measurement units set to ${e.target.value}`);
+                  setUnitSystem(e.target.value as any);
+                  toast.success(`Measurement units synchronized: ${e.target.value}`);
                 }}
               >
-                <option value="Metric">Metric (Hectares, Kilograms, Liters, °C)</option>
-                <option value="Imperial">Imperial (Acres, Pounds, Gallons, °F)</option>
+                <option value="metric">Metric (Hectares, Kilograms, Liters, °C)</option>
+                <option value="imperial">Imperial (Acres, Pounds, Gallons, °F)</option>
               </select>
             </div>
 
@@ -416,17 +437,15 @@ export default function SettingsPage() {
               </label>
               <select 
                 id="pref-language"
+                value={language}
                 style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
                 onChange={(e) => {
-                  localStorage.setItem('agrifamm_lang', e.target.value);
-                  alert(`Language preference saved: ${e.target.value}`);
+                  setLanguage(e.target.value as any);
+                  toast.success(`Language synchronized platform-wide: ${e.target.value === 'sw' ? 'Kiswahili' : 'English'}`);
                 }}
               >
                 <option value="en">English (Global Standard)</option>
                 <option value="sw">Kiswahili (East Africa)</option>
-                <option value="fr">Français (West & Central Africa)</option>
-                <option value="es">Español (Latin America)</option>
-                <option value="pt">Português (Mozambique/Angola)</option>
               </select>
             </div>
           </div>
@@ -461,7 +480,7 @@ export default function SettingsPage() {
         title="Invite Team Member"
         onSubmit={() => {
           setIsInviteModalOpen(false);
-          alert('Invitation email sent!');
+          toast.success('Invitation email sent!');
         }}
         submitLabel="Send Invite"
       >

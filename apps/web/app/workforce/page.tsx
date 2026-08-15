@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Users, Clock, Briefcase, Award, Download, Plus, DollarSign, Camera, Trash2, Calendar, Phone, Mail, CheckCircle2 } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input } from '@farmerp/ui';
-import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog } from '../../components/page';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input, useToast } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, ModalShell } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './workforce.module.css';
 
 interface StaffItem {
@@ -24,18 +25,18 @@ interface StaffItem {
   avatarUrl: string | null;
 }
 
-const INITIAL_STAFF: StaffItem[] = Array.from({ length: 25 }).map((_, i) => ({
+const INITIAL_STAFF: StaffItem[] = Array.from({ length: 18 }).map((_, i) => ({
   id: `EMP-${1000 + i}`,
-  name: i % 2 === 0 ? `Timothy W. Kiprop #${i + 1}` : `Sarah N. Wanjiku #${i + 1}`,
-  role: i % 3 === 0 ? 'Tractor Operator' : i % 3 === 1 ? 'Field Agronomist' : 'Harvester',
-  department: i % 4 === 0 ? 'Crop Management' : i % 4 === 1 ? 'Machinery' : i % 4 === 2 ? 'Livestock' : 'Admin',
-  contractType: i % 5 === 0 ? 'Contractor' : i % 2 === 0 ? 'Full-time' : 'Seasonal',
-  phone: `+254 700 01${i.toString().padStart(2, '0')}`,
+  name: i % 3 === 0 ? 'Timothy Kiprop' : i % 3 === 1 ? 'Sarah Connor' : 'John Smith',
+  role: i % 4 === 0 ? 'Senior Agronomist' : i % 4 === 1 ? 'Heavy Machinery Operator' : i % 4 === 2 ? 'Livestock Supervisor' : 'General Field Hand',
+  department: i % 2 === 0 ? 'Crop Operations' : 'Livestock & Dairy',
+  contractType: i % 3 === 0 ? 'Permanent' : 'Seasonal Contract',
+  phone: `+254 7${Math.floor(10000000 + Math.random() * 90000000)}`,
   email: `worker${i + 1}@agrifamm.com`,
-  status: i % 10 === 0 ? 'On Leave' : i % 4 === 0 ? 'Active' : 'On Field',
-  certifications: ['Tractor License Class C', 'Agrochemical Spraying Cert', 'First Aid'],
-  emergencyContact: 'Jane Doe (Spouse) - 0711-999999',
-  hourlyRate: 18.5 + (i % 10),
+  status: i % 5 === 0 ? 'On Leave' : i % 7 === 0 ? 'Off Duty' : 'On Field',
+  certifications: ['Agrochemical Spraying Cert', 'Heavy Equipment License KE-994'],
+  emergencyContact: 'Next of Kin - +254 711 000000',
+  hourlyRate: 15 + (i % 5) * 2.5,
   dateHired: '2023-03-15',
   idNumber: `ID-${94000 + i}`,
   assignedField: i % 2 === 0 ? 'North Field Alpha' : 'Pasture Field B',
@@ -43,6 +44,7 @@ const INITIAL_STAFF: StaffItem[] = Array.from({ length: 25 }).map((_, i) => ({
 }));
 
 export default function WorkforcePage() {
+  const toast = useToast();
   const [staffList, setStaffList] = useState(INITIAL_STAFF);
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
@@ -51,6 +53,162 @@ export default function WorkforcePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'tasks' | 'payroll' | 'safety'>('overview');
+  // Workforce Form State for Autopick & Clear
+  const [editingStaff, setEditingStaff] = useState<StaffItem | null>(null);
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    role: 'Field Agronomist',
+    department: 'Crop Management',
+    contractType: 'Full-time',
+    phone: '+254 700 000000',
+    email: 'worker@agrifamm.com',
+    status: 'Active',
+    hourlyRate: 18.5,
+    idNumber: 'ID-994820',
+    assignedField: 'North Field Alpha',
+  });
+
+  const handleOpenCreateStaffModal = () => {
+    setEditingStaff(null);
+    setStaffForm({
+      name: '',
+      role: 'Field Agronomist',
+      department: 'Crop Management',
+      contractType: 'Full-time',
+      phone: '+254 700 000000',
+      email: 'worker@agrifamm.com',
+      status: 'Active',
+      hourlyRate: 18.5,
+      idNumber: `ID-${Math.floor(100000 + Math.random() * 900000)}`,
+      assignedField: 'North Field Alpha',
+    });
+    setModalOpen(true);
+  };
+
+  const handleOpenEditStaffModal = (staff: StaffItem) => {
+    setEditingStaff(staff);
+    setStaffForm({
+      name: staff.name,
+      role: staff.role,
+      department: staff.department,
+      contractType: staff.contractType,
+      phone: staff.phone,
+      email: staff.email,
+      status: staff.status,
+      hourlyRate: staff.hourlyRate,
+      idNumber: staff.idNumber,
+      assignedField: staff.assignedField,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSaveStaffSubmit = async () => {
+    if (!staffForm.name.trim()) {
+      toast.error('Employee Full Name is required.');
+      return;
+    }
+
+    if (editingStaff) {
+      try {
+        if (editingStaff.id && !editingStaff.id.startsWith('EMP-')) {
+          await api.patch(`workforce/${editingStaff.id}`, {
+            name: staffForm.name,
+            role: staffForm.role,
+            department: staffForm.department,
+            phone: staffForm.phone,
+            hourlyRate: Number(staffForm.hourlyRate) || 18.5,
+          });
+        }
+
+        const updatedStaff: StaffItem = {
+          ...editingStaff,
+          name: staffForm.name,
+          role: staffForm.role,
+          department: staffForm.department,
+          contractType: staffForm.contractType,
+          phone: staffForm.phone,
+          email: staffForm.email,
+          status: staffForm.status,
+          hourlyRate: Number(staffForm.hourlyRate) || 18.5,
+          idNumber: staffForm.idNumber,
+          assignedField: staffForm.assignedField,
+        };
+
+        setStaffList(prev => prev.map(s => (s.id === editingStaff.id ? updatedStaff : s)));
+        if (selectedRow?.id === editingStaff.id) setSelectedRow(updatedStaff);
+        setModalOpen(false);
+        toast.success(`Personnel record "${updatedStaff.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update employee: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('workforce', {
+          name: staffForm.name,
+          role: staffForm.role,
+          department: staffForm.department,
+          phone: staffForm.phone,
+          hourlyRate: Number(staffForm.hourlyRate) || 18.5,
+        });
+
+        const newStaff: StaffItem = {
+          id: created?.id || `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
+          name: staffForm.name,
+          role: staffForm.role,
+          department: staffForm.department,
+          contractType: staffForm.contractType,
+          phone: staffForm.phone,
+          email: staffForm.email,
+          status: staffForm.status,
+          certifications: ['Agrochemical Spraying Cert', 'First Aid'],
+          emergencyContact: 'Next of Kin - 0700000000',
+          hourlyRate: Number(staffForm.hourlyRate) || 18.5,
+          dateHired: new Date().toISOString().substring(0, 10),
+          idNumber: staffForm.idNumber,
+          assignedField: staffForm.assignedField,
+          avatarUrl: null,
+        };
+
+        setStaffList(prev => [newStaff, ...prev]);
+        setModalOpen(false);
+        toast.success(`Employee "${newStaff.name}" registered successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to register employee: ' + (e.message || 'Error'));
+      }
+    }
+  };
+
+  useEffect(() => {
+    async function loadWorkforce() {
+      try {
+        const res: any = await api.get('workforce');
+        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (list) {
+          const mapped = list.map((w: any) => ({
+            id: w.id,
+            name: w.name || w.fullName || 'Worker',
+            role: w.role || w.position || 'Field Agronomist',
+            department: w.department || 'Crop Management',
+            contractType: w.contractType || 'Full-time',
+            phone: w.phone || '+254 700 000000',
+            email: w.email || 'worker@agrifamm.com',
+            status: w.status || 'Active',
+            certifications: w.certifications || ['Agrochemical Spraying Cert', 'First Aid'],
+            emergencyContact: w.emergencyContact || 'Next of Kin',
+            hourlyRate: w.hourlyRate || 18.5,
+            dateHired: w.hiredDate ? new Date(w.hiredDate).toISOString().substring(0, 10) : '2024-01-15',
+            idNumber: w.idNumber || `ID-${w.id.substring(0, 6)}`,
+            assignedField: w.assignedField || 'Main Estate',
+            avatarUrl: w.avatarUrl || null,
+          }));
+          setStaffList(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch workforce failed, using client defaults:', e);
+      }
+    }
+    loadWorkforce();
+  }, []);
 
   const filteredStaff = staffList.filter(item => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase());
@@ -127,13 +285,13 @@ export default function WorkforcePage() {
         primaryAction={{
           label: 'Register Employee',
           icon: <Plus size={16} />,
-          onClick: () => setModalOpen(true),
+          onClick: handleOpenCreateStaffModal,
         }}
         secondaryActions={[
           {
             label: 'Export Payroll Report',
             icon: <Download size={16} />,
-            onClick: () => alert('Exporting payroll report...'),
+            onClick: () => toast.success('Exporting monthly payroll summary report to PDF...'),
           },
         ]}
       />
@@ -176,17 +334,25 @@ export default function WorkforcePage() {
         title={selectedRow ? selectedRow.name : 'Worker Profile'}
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <button
-              onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Trash2 size={14} /> Terminate Record
-            </button>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
+              <button
+                onClick={() => { setDrawerOpen(false); handleOpenEditStaffModal(selectedRow); }}
+                style={{ flex: 1, background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Edit Personnel Credentials
+              </button>
+              <button
+                onClick={() => setDeleteConfirmOpen(true)}
+                style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Terminate
+              </button>
+            </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Task Dispatched to Worker')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setDrawerOpen(false); toast.success(`Task dispatch notification sent to ${selectedRow?.name}!`); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Dispatch Task
               </button>
             </div>
@@ -298,26 +464,91 @@ export default function WorkforcePage() {
         )}
       </DetailDrawer>
 
-      {/* CREATE MODAL */}
-      <ModalForm
+      {/* CENTERED EDIT / REGISTER WORKFORCE PERSONNEL MODAL */}
+      <ModalShell
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
-        title="Register Farm Employee"
-        onSubmit={() => {
-          setModalOpen(false);
-          alert('Employee registered!');
-        }}
-        submitLabel="Register Personnel"
+        title={editingStaff ? `Edit Employee: ${editingStaff.name}` : "Register Farm Employee"}
+        subtitle={editingStaff ? "Update role, contact info, and hourly pay rate credentials." : "Add agronomists, machine operators, or harvesters to active workforce roster."}
+        footer={
+          <>
+            <button onClick={() => setModalOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button onClick={handleSaveStaffSubmit} style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+              {editingStaff ? 'Save Changes' : 'Register Personnel'}
+            </button>
+          </>
+        }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="emp-name" label="Full Name" placeholder="e.g. Timothy Kiprop" />
-          <Input id="emp-id" label="National ID #" placeholder="ID-994820" />
-          <Input id="emp-role" label="Role / Title" placeholder="Tractor Operator / Agronomist" />
-          <Input id="emp-dept" label="Department" placeholder="Crop Management" />
-          <Input id="emp-phone" label="Phone Number" placeholder="+254 700 000000" />
-          <Input id="emp-rate" label="Hourly Pay Rate ($)" placeholder="22.50" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Full Name *</label>
+            <input 
+              type="text" 
+              value={staffForm.name} 
+              onChange={e => setStaffForm({ ...staffForm, name: e.target.value })}
+              placeholder="e.g. Timothy Kiprop"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>National ID #</label>
+            <input 
+              type="text" 
+              value={staffForm.idNumber} 
+              onChange={e => setStaffForm({ ...staffForm, idNumber: e.target.value })}
+              placeholder="ID-994820"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Role / Position</label>
+            <input 
+              type="text" 
+              value={staffForm.role} 
+              onChange={e => setStaffForm({ ...staffForm, role: e.target.value })}
+              placeholder="Tractor Operator / Agronomist"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Department</label>
+            <input 
+              type="text" 
+              value={staffForm.department} 
+              onChange={e => setStaffForm({ ...staffForm, department: e.target.value })}
+              placeholder="Crop Management"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Phone Number</label>
+            <input 
+              type="text" 
+              value={staffForm.phone} 
+              onChange={e => setStaffForm({ ...staffForm, phone: e.target.value })}
+              placeholder="+254 700 000000"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Hourly Pay Rate ($)</label>
+            <input 
+              type="number" 
+              value={staffForm.hourlyRate} 
+              onChange={e => setStaffForm({ ...staffForm, hourlyRate: parseFloat(e.target.value) || 0 })}
+              placeholder="18.50"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
-      </ModalForm>
+      </ModalShell>
 
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
@@ -326,7 +557,7 @@ export default function WorkforcePage() {
           if (selectedRow) {
             setStaffList(prev => prev.filter(s => s.id !== selectedRow.id));
             setDrawerOpen(false);
-            alert(`Worker ${selectedRow.name} terminated.`);
+            toast.success(`Worker ${selectedRow.name} terminated.`);
           }
         }}
         title="Terminate Personnel Record?"

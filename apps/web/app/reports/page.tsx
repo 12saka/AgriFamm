@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { FileText, Download, Mail, PieChart, TrendingUp, DollarSign, Droplet, Users, Sparkles, Plus, Clock, Trash2, CheckCircle2 } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ChartCard, ModalForm, Input } from '@farmerp/ui';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ChartCard, ModalForm, Input, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog } from '../../components/page';
 import styles from './reports.module.css';
 
 export default function ReportsPage() {
+  const toast = useToast();
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [selectedReport, setSelectedReport] = useState<any>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -97,7 +98,7 @@ export default function ReportsPage() {
           {
             label: 'Generate New Report',
             icon: <Plus size={16} />,
-            onClick: () => alert('Generating new report...'),
+            onClick: () => toast.success('Generating new report...'),
           },
         ]}
       />
@@ -149,7 +150,7 @@ export default function ReportsPage() {
               <button onClick={() => setSelectedReport(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Exporting Report PDF')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setSelectedReport(null); toast.success('Exporting Report PDF'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Download PDF
               </button>
             </div>
@@ -227,7 +228,7 @@ export default function ReportsPage() {
         title="Schedule Automated Report"
         onSubmit={() => {
           setIsScheduleModalOpen(false);
-          alert('Report scheduled!');
+          toast.success('Report scheduled!');
         }}
         submitLabel="Schedule Report"
       >
@@ -245,7 +246,7 @@ export default function ReportsPage() {
         onConfirm={() => {
           if (selectedReport) {
             setSelectedReport(null);
-            alert(`Report ${selectedReport.id} deleted.`);
+            toast.success(`Report ${selectedReport.id} deleted.`);
           }
         }}
         title="Delete Report Record?"

@@ -442,10 +442,10 @@ export default function LandingPage() {
           </p>
 
           <div className={styles.heroActions}>
-            <Link href="/dashboard" className={styles.heroPrimaryBtn}>
-              Launch Dashboard <ArrowRight className="w-4 h-4 ml-2" />
+            <Link href="/register" className={styles.heroPrimaryBtn}>
+              Get Started Free <ArrowRight className="w-4 h-4 ml-2" />
             </Link>
-            <Link href="/farms" className={styles.heroSecondaryBtn}>Explore Farm Maps</Link>
+            <Link href="/login" className={styles.heroSecondaryBtn}>Log In</Link>
             <a href="#features" className={styles.heroOutlineBtn}>View All Features</a>
           </div>
 
@@ -1093,7 +1093,7 @@ export default function LandingPage() {
               </div>
 
               <Link 
-                href={plan.name === 'Enterprise' ? 'mailto:sales@agrifamm.com' : '/register'}
+                href={plan.name === 'Enterprise' ? 'mailto:sales@agrifamm.com' : `/register?plan=${plan.name.toLowerCase()}`}
                 className={`${styles.pricingCtaBtn} ${plan.popular ? styles.pricingCtaBtnPopular : ''}`}
               >
                 {plan.cta}

@@ -10,8 +10,9 @@ import {
   Beef, Wrench, Calendar, Sparkles, ArrowRight, Eye, Check, X, 
   RotateCcw, Maximize2, Shield, Activity, FileText, Clock, Trash2, Edit3 
 } from 'lucide-react';
-import { Input, StatusBadge, DetailDrawer } from '@farmerp/ui';
+import { Input, StatusBadge, DetailDrawer, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './farms.module.css';
 
 interface FarmEstate {
@@ -35,7 +36,7 @@ interface FarmEstate {
 const FARMS_DATA: FarmEstate[] = [
   {
     id: 'FRM-MAL-01',
-    name: 'Malibu Headquarters Estate',
+    name: 'Nakuru Highlands Estate',
     owner: 'Timothy Kipsorem',
     regNumber: 'REG-KE-948201',
     location: 'Eldoret, Uasin Gishu County, Kenya',
@@ -50,43 +51,10 @@ const FARMS_DATA: FarmEstate[] = [
     livestockCount: 42,
     monthlyRevenue: 148000,
   },
-  {
-    id: 'FRM-NAK-02',
-    name: 'Nakuru Highlands Farm',
-    owner: 'Timothy Kipsorem',
-    regNumber: 'REG-KE-884210',
-    location: 'Nakuru Highlands, Rift Valley, Kenya',
-    size: '80 Hectares',
-    coords: '0.2831° S, 36.0821° E',
-    altitude: '1,850 m ASL',
-    soilType: 'Volcanic Ash Loam (pH 6.4)',
-    waterSources: 'Rainfed & Sprinkler Network',
-    status: 'Active Operational',
-    activeFieldsCount: 3,
-    cropVarietiesCount: 4,
-    livestockCount: 64,
-    monthlyRevenue: 96000,
-  },
-  {
-    id: 'FRM-KER-03',
-    name: 'Kericho Tea & Timber Estate',
-    owner: 'Timothy Kipsorem',
-    regNumber: 'REG-KE-772901',
-    location: 'Kericho County, High Altitude Tea Belt',
-    size: '250 Hectares',
-    coords: '0.3689° S, 35.2861° E',
-    altitude: '2,100 m ASL',
-    soilType: 'Acidic Volcanic Loam (pH 5.2)',
-    waterSources: 'Highland Stream & Micro-Dams',
-    status: 'Active Operational',
-    activeFieldsCount: 5,
-    cropVarietiesCount: 3,
-    livestockCount: 0,
-    monthlyRevenue: 245000,
-  },
 ];
 
 export default function FarmsPage() {
+  const toast = useToast();
   const router = useRouter();
   const [farms, setFarms] = useState<FarmEstate[]>(FARMS_DATA);
   const [selectedFarm, setSelectedFarm] = useState<FarmEstate | null>(null);
@@ -95,30 +63,53 @@ export default function FarmsPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [drawerTab, setDrawerTab] = useState<'profile' | 'land' | 'crops' | 'assets' | 'finance' | 'docs' | 'history'>('profile');
-  const [mapType, setMapType] = useState<'satellite' | 'map'>('satellite');
+  const [loading, setLoading] = useState(false);
+
+  // Form State for Autopick & Clear
+  const [editingFarm, setEditingFarm] = useState<FarmEstate | null>(null);
+  const [farmForm, setFarmForm] = useState({
+    name: '',
+    regNumber: '',
+    location: '',
+    size: '',
+    soilType: '',
+    waterSources: '',
+    owner: '',
+  });
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedFarm = localStorage.getItem('agrifamm_farm_name');
-      const savedOwner = localStorage.getItem('agrifamm_farmer_name');
-      const savedSize = localStorage.getItem('agrifamm_farm_size');
-      const savedLoc = localStorage.getItem('agrifamm_location');
-      
-      if (savedFarm || savedOwner || savedSize || savedLoc) {
-        setFarms(prev => prev.map(f => {
-          if (f.id === 'FRM-MAL-01') {
-            return {
-              ...f,
-              name: savedFarm || f.name,
-              owner: savedOwner || f.owner,
-              size: savedSize || f.size,
-              location: savedLoc || f.location,
-            };
-          }
-          return f;
-        }));
+    async function loadFarms() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('farms');
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (rawList) {
+          const mapped: FarmEstate[] = rawList.map((f: any) => ({
+            id: f.id,
+            name: f.name,
+            owner: f.owner?.name || 'Farm Owner',
+            regNumber: (f.id || 'FRM-001').substring(0, 10).toUpperCase(),
+            location: f.location || 'Nakuru, Kenya',
+            size: `${f.size || 50} Hectares`,
+            coords: f.coords || '0.2831° S, 36.0821° E',
+            altitude: f.altitude || '1,850 m ASL',
+            soilType: f.soilType || 'Volcanic Ash Loam',
+            waterSources: f.waterSources || 'Borehole & Rainfed',
+            status: f.status || 'Active Operational',
+            activeFieldsCount: f.fields?.length || f._count?.fields || 0,
+            cropVarietiesCount: f.cropVarietiesCount || 0,
+            livestockCount: f._count?.livestock || 0,
+            monthlyRevenue: f.monthlyRevenue || 0,
+          }));
+          setFarms(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch farms failed, displaying client defaults:', e);
+      } finally {
+        setLoading(false);
       }
     }
+    loadFarms();
   }, []);
 
   const filteredFarms = farms.filter(f => 
@@ -132,312 +123,252 @@ export default function FarmsPage() {
     setDrawerTab('profile');
   };
 
-  const primaryFarm = farms[0] || FARMS_DATA[0];
+  const handleOpenCreateModal = () => {
+    setEditingFarm(null);
+    setFarmForm({
+      name: '',
+      regNumber: `REG-KE-${Math.floor(100000 + Math.random() * 900000)}`,
+      location: 'Nakuru County, Kenya',
+      size: '50 Hectares',
+      soilType: 'Clay Loam (Rich Humus)',
+      waterSources: 'Borehole & Drip Network',
+      owner: 'Farm Owner',
+    });
+    setShowAddModal(true);
+  };
+
+  const handleOpenEditModal = (farm: FarmEstate) => {
+    setEditingFarm(farm);
+    setFarmForm({
+      name: farm.name,
+      regNumber: farm.regNumber,
+      location: farm.location,
+      size: farm.size,
+      soilType: farm.soilType,
+      waterSources: farm.waterSources,
+      owner: farm.owner,
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSaveFarmSubmit = async () => {
+    if (!farmForm.name.trim()) {
+      toast.error('Farm Estate Name is required.');
+      return;
+    }
+
+    if (editingFarm) {
+      try {
+        if (editingFarm.id && !editingFarm.id.startsWith('FRM-')) {
+          await api.patch(`farms/${editingFarm.id}`, {
+            name: farmForm.name,
+            location: farmForm.location,
+            size: parseFloat(farmForm.size) || 50,
+          });
+        }
+
+        const updatedFarm: FarmEstate = {
+          ...editingFarm,
+          name: farmForm.name,
+          regNumber: farmForm.regNumber,
+          location: farmForm.location,
+          size: farmForm.size,
+          soilType: farmForm.soilType,
+          waterSources: farmForm.waterSources,
+          owner: farmForm.owner,
+        };
+
+        setFarms(prev => prev.map(f => (f.id === editingFarm.id ? updatedFarm : f)));
+        if (selectedFarm?.id === editingFarm.id) setSelectedFarm(updatedFarm);
+        setShowAddModal(false);
+        toast.success(`Estate "${updatedFarm.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update farm: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('farms', {
+          name: farmForm.name,
+          location: farmForm.location,
+          size: parseFloat(farmForm.size) || 50,
+          description: 'Commercial Agricultural Estate',
+        });
+
+        const newFarm: FarmEstate = {
+          id: created?.id || `FRM-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          name: farmForm.name,
+          owner: farmForm.owner || 'Farm Owner',
+          regNumber: farmForm.regNumber,
+          location: farmForm.location,
+          size: farmForm.size,
+          coords: '0.2831° S, 36.0821° E',
+          altitude: '1,850 m ASL',
+          soilType: farmForm.soilType,
+          waterSources: farmForm.waterSources,
+          status: 'Active Operational',
+          activeFieldsCount: 0,
+          cropVarietiesCount: 0,
+          livestockCount: 0,
+          monthlyRevenue: 45000,
+        };
+
+        setFarms(prev => [newFarm, ...prev]);
+        setShowAddModal(false);
+        toast.success(`Estate "${newFarm.name}" registered successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to register farm: ' + (e.message || 'Error'));
+      }
+    }
+  };
+
+  const handleDeleteFarmSubmit = async () => {
+    if (!selectedFarm) return;
+    try {
+      if (selectedFarm.id && !selectedFarm.id.startsWith('FRM-')) {
+        await api.delete(`farms/${selectedFarm.id}`);
+      }
+      setFarms(prev => prev.filter(f => f.id !== selectedFarm.id));
+      setDrawerOpen(false);
+      setDeleteConfirmOpen(false);
+      toast.success(`Estate "${selectedFarm.name}" unregistered.`);
+    } catch (e: any) {
+      toast.error('Failed to delete farm: ' + (e.message || 'Error'));
+    }
+  };
 
   return (
     <div className={styles.container}>
       {/* 1. STANDARDIZED HEADER BAR */}
       <PageHeader
-        title="Farms Overview & Estates Cockpit"
-        subtitle="Manage your agricultural plots, commercial headquarters, registration licenses, and associated field parcels."
+        title="Farm Estates & Land Registry"
+        subtitle="Centralized management of registered agricultural estates, soil profiles, and GPS boundaries."
         primaryAction={{
           label: 'Register New Farm Estate',
           icon: <Plus size={16} />,
-          onClick: () => setShowAddModal(true),
+          onClick: handleOpenCreateModal,
         }}
-        secondaryActions={[
-          {
-            label: 'View Digital Twin 3D',
-            icon: <Layers size={16} />,
-            onClick: () => router.push('/digitaltwin'),
-          }
-        ]}
       />
 
-      {/* 2. STANDARDIZED KPI GRID */}
-      <KpiGrid columns={6}>
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><Building size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Registered Estates</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue}>{farms.length} Estates</span>
-          </div>
-          <span className={styles.kpiSubtext}>Commercial Verified ✓</span>
+      {/* 2. KPI METRICS CARDS */}
+      <KpiGrid columns={4}>
+        <div style={{ background: 'var(--bg-card)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Registered Estates</span>
+          <strong style={{ display: 'block', fontSize: '1.3rem', color: 'var(--text-primary)' }}>{farms.length} Estates</strong>
+          <span style={{ fontSize: '0.7rem', color: 'var(--color-primary-light)' }}>+1 this year</span>
         </div>
-
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><Layers size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Total Land Acreage</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue}>440 Hectares</span>
-            <span className={styles.kpiTrendUp}>▲ 12%</span>
-          </div>
-          <span className={styles.kpiSubtext}>vs last season</span>
+        <div style={{ background: 'var(--bg-card)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total Hectares</span>
+          <strong style={{ display: 'block', fontSize: '1.3rem', color: 'var(--text-primary)' }}>{farms.reduce((acc, f) => acc + parseInt(f.size || '0'), 0)} Ha</strong>
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>100% Cultivated</span>
         </div>
-
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><Sprout size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Active Field Parcels</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue}>12 Parcels</span>
-            <span className={styles.kpiTrendUp}>▲ 8%</span>
-          </div>
-          <span className={styles.kpiSubtext}>100% Cultivated</span>
+        <div style={{ background: 'var(--bg-card)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Active Crop Parcels</span>
+          <strong style={{ display: 'block', fontSize: '1.3rem', color: '#22C55E' }}>{farms.reduce((acc, f) => acc + f.activeFieldsCount, 0)} Fields</strong>
+          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Across all sites</span>
         </div>
-
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><Beef size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Livestock Units</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue}>106 Animals</span>
-          </div>
-          <span className={styles.kpiSubtext}>Dairy & Poultry</span>
-        </div>
-
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><DollarSign size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Monthly Revenue</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue}>$489,000</span>
-            <span className={styles.kpiTrendUp}>▲ 15%</span>
-          </div>
-          <span className={styles.kpiSubtext}>Combined Cashflow</span>
-        </div>
-
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHeader}>
-            <div className={styles.kpiIconBox}><ShieldCheck size={20} /></div>
-          </div>
-          <span className={styles.kpiTitle}>Enterprise Status</span>
-          <div className={styles.kpiValRow}>
-            <span className={styles.kpiValue} style={{ fontSize: '1.1rem' }}>Active Commercial</span>
-          </div>
-          <span className={styles.kpiSubtext}>License KE-948201</span>
+        <div style={{ background: 'var(--bg-card)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Est. Monthly Revenue</span>
+          <strong style={{ display: 'block', fontSize: '1.3rem', color: 'var(--text-primary)' }}>${farms.reduce((acc, f) => acc + f.monthlyRevenue, 0).toLocaleString()}</strong>
+          <span style={{ fontSize: '0.7rem', color: 'var(--color-primary-light)' }}>+12.4% vs Q2</span>
         </div>
       </KpiGrid>
 
+      {/* 3. TOOLBAR WITH SEARCH */}
       <PageToolbar
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder="Search farm name or location..."
+        searchPlaceholder="Search farm by name, location..."
       />
 
-      {/* 3. 3-COLUMN MAIN ROW: HEADQUARTERS PROFILE, SATELLITE MAP, WEATHER */}
-      <section className={styles.threeGrid}>
-        {/* Left Card: Headquarters Info */}
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div>
-              <div className={styles.cardHeaderLeft}>
-                <h3 className={styles.cardTitle}>{primaryFarm.name}</h3>
-                <span className={styles.primaryBadge}>Primary HQ</span>
-              </div>
-              <p className={styles.cardSub}>Registered Commercial Headquarters in {primaryFarm.location}</p>
-            </div>
-          </div>
-
-          <div className={styles.infoList}>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><User size={15} /> Registered Owner:</span>
-              <span className={styles.infoVal}>{primaryFarm.owner}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><MapPin size={15} /> Location:</span>
-              <span className={styles.infoVal}>{primaryFarm.location}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><Compass size={15} /> Coordinates:</span>
-              <span className={styles.infoVal}>{primaryFarm.coords}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><Layers size={15} /> Total Size / Area:</span>
-              <span className={styles.infoVal}>{primaryFarm.size}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><Mountain size={15} /> Altitude:</span>
-              <span className={styles.infoVal}>{primaryFarm.altitude}</span>
-            </div>
-            <div className={styles.infoRow}>
-              <span className={styles.infoLabel}><Thermometer size={15} /> Soil Profile:</span>
-              <span className={styles.infoVal}>{primaryFarm.soilType}</span>
-            </div>
-            <div className={styles.infoRow} style={{ borderBottom: 'none' }}>
-              <span className={styles.infoLabel}><CheckCircle2 size={15} /> Operational Status:</span>
-              <span className={styles.infoVal} style={{ color: '#22C55E' }}>
-                <span className={styles.statusDotGreen} /> Active Operational
-              </span>
-            </div>
-          </div>
-
-          <div className={styles.hqActionRow}>
-            <button className={styles.editBtn} onClick={() => handleInspectFarm(primaryFarm)}>
-              Inspect Full Profile
-            </button>
-            <button className={styles.profileBtn} onClick={() => router.push('/settings')}>
-              Enterprise Settings
-            </button>
-          </div>
-        </div>
-
-        {/* Middle Card: Farm Location & Field Map */}
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <h3 className={styles.cardTitle}>Farm Geospatial Satellite Overview</h3>
-            <div className={styles.mapToggleBar}>
-              <button 
-                className={`${styles.mapToggleBtn} ${mapType === 'satellite' ? styles.mapToggleActive : ''}`}
-                onClick={() => setMapType('satellite')}
-              >
-                Satellite
-              </button>
-              <button 
-                className={`${styles.mapToggleBtn} ${mapType === 'map' ? styles.mapToggleActive : ''}`}
-                onClick={() => setMapType('map')}
-              >
-                Map
-              </button>
-            </div>
-          </div>
-
-          <div className={styles.mapFrame}>
-            <div className={styles.mapOverlayField1} onClick={() => router.push('/fields')}>
-              <Sprout size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-              <strong>Maize Field A</strong>
-              <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>18.2 ha</div>
-            </div>
-
-            <div className={styles.mapOverlayField2} onClick={() => router.push('/fields')}>
-              <Sprout size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-              <strong>Beans Field</strong>
-              <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>8.3 ha</div>
-            </div>
-
-            <div className={styles.mapOverlayField3} onClick={() => router.push('/fields')}>
-              <Beef size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
-              <strong>Dairy Unit</strong>
-              <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>15.2 ha</div>
-            </div>
-
-            <div className={styles.mapLegendBox}>
-              <div className={styles.mapLegendTitle}>Field Legend</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div><span className={styles.legendDot} style={{ background: '#22C55E' }} /> Maize</div>
-                <div><span className={styles.legendDot} style={{ background: '#16A34A' }} /> Beans</div>
-                <div><span className={styles.legendDot} style={{ background: '#84CC16' }} /> Pasture</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Card: Registered Estates Directory List */}
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <h3 className={styles.cardTitle}>Registered Farm Estates</h3>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>{filteredFarms.length} Active</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {filteredFarms.map(f => (
-              <div key={f.id} style={{ background: 'var(--bg-base)', border: '1px solid var(--border-subtle)', padding: '12px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>{f.name}</h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{f.location} • {f.size}</span>
+      {/* 4. FARMS DATA GRID */}
+      <DataStateWrapper
+        isLoading={loading}
+        isEmpty={filteredFarms.length === 0}
+        emptyTitle="No Farm Estates Found"
+        emptyDescription="Get started by registering your first agricultural farm estate."
+      >
+        <div className={styles.farmsGrid}>
+          {filteredFarms.map(farm => (
+            <div key={farm.id} className={styles.farmCard}>
+              <div className={styles.farmCardHeader}>
+                <div className={styles.farmCardTitleBox}>
+                  <Building className="w-5 h-5 text-emerald-600" />
+                  <div>
+                    <h3 className={styles.farmCardName}>{farm.name}</h3>
+                    <span className={styles.farmCardReg}>{farm.regNumber}</span>
+                  </div>
                 </div>
-                <button
-                  onClick={() => handleInspectFarm(f)}
-                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-primary-light)', cursor: 'pointer' }}
-                >
-                  View Details
+                <StatusBadge status="success" label={farm.status} />
+              </div>
+
+              <div className={styles.farmCardBody}>
+                <div className={styles.infoRow}>
+                  <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className={styles.infoText}>{farm.location}</span>
+                </div>
+                <div className={styles.infoRow}>
+                  <User className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className={styles.infoText}>Owner: {farm.owner}</span>
+                </div>
+                <div className={styles.infoRow}>
+                  <Mountain className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span className={styles.infoText}>{farm.size} • {farm.altitude}</span>
+                </div>
+              </div>
+
+              <div className={styles.farmMetricsGrid}>
+                <div className={styles.metricBox}>
+                  <span className={styles.metricVal}>{farm.activeFieldsCount}</span>
+                  <span className={styles.metricLbl}>Fields</span>
+                </div>
+                <div className={styles.metricBox}>
+                  <span className={styles.metricVal}>{farm.livestockCount}</span>
+                  <span className={styles.metricLbl}>Animals</span>
+                </div>
+                <div className={styles.metricBox}>
+                  <span className={styles.metricVal}>${(farm.monthlyRevenue / 1000).toFixed(0)}k</span>
+                  <span className={styles.metricLbl}>Revenue/Mo</span>
+                </div>
+              </div>
+
+              <div className={styles.farmCardFooter} style={{ display: 'flex', gap: '8px' }}>
+                <button onClick={() => handleInspectFarm(farm)} className={styles.inspectBtn} style={{ flex: 1 }}>
+                  <Eye className="w-4 h-4 mr-2" />
+                  <span>Inspect Estate</span>
+                </button>
+                <button onClick={() => handleOpenEditModal(farm)} className={styles.inspectBtn} style={{ background: 'var(--bg-base)', color: 'var(--color-primary-light)' }}>
+                  <Edit3 className="w-4 h-4 mr-1" />
+                  <span>Edit</span>
                 </button>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
-      </section>
+      </DataStateWrapper>
 
-      {/* RICH MULTI-TAB FARM DETAIL DRAWER */}
+      {/* DETAIL DRAWER */}
       <DetailDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={selectedFarm ? selectedFarm.name : 'Farm Estate Profile'}
-        footer={
-          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <button
-              onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Trash2 size={14} /> Unregister Estate
-            </button>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
-                Close
-              </button>
-              <button onClick={() => { setDrawerOpen(false); setShowAddModal(true); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
-                Edit Details
-              </button>
-            </div>
-          </div>
-        }
+        title={selectedFarm?.name || 'Farm Details'}
       >
         {selectedFarm && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {/* Header Summary */}
-            <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>Reg #: {selectedFarm.regNumber}</span>
-                <StatusBadge status="success" label={selectedFarm.status} />
-              </div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1.2rem', color: 'var(--text-primary)', fontWeight: 800 }}>{selectedFarm.name}</h3>
-              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{selectedFarm.location}</p>
-            </div>
-
-            {/* Quick Summary Cards (2x2 Grid) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Total Acreage / Size</span>
-                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedFarm.size}</strong>
-              </div>
-              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Active Field Parcels</span>
-                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--color-primary-light)', marginTop: '2px' }}>{selectedFarm.activeFieldsCount} Parcels</strong>
-              </div>
-              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Livestock Herd</span>
-                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--text-primary)', marginTop: '2px' }}>{selectedFarm.livestockCount} Animals</strong>
-              </div>
-              <div style={{ background: 'var(--bg-surface)', padding: '0.85rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Monthly Revenue</span>
-                <strong style={{ display: 'block', fontSize: '1.1rem', color: 'var(--color-primary-light)', marginTop: '2px' }}>${selectedFarm.monthlyRevenue.toLocaleString()}</strong>
-              </div>
-            </div>
-
-            {/* Sub-Tabs Selector */}
-            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px', overflowX: 'auto' }}>
-              {(['profile', 'land', 'crops', 'assets', 'finance', 'docs', 'history'] as const).map(tab => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
+              {(['profile', 'land', 'crops', 'finance', 'docs'] as const).map(tab => (
                 <button
                   key={tab}
                   onClick={() => setDrawerTab(tab)}
                   style={{
-                    padding: '4px 10px',
+                    padding: '6px 12px',
                     borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    border: 'none',
-                    background: drawerTab === tab ? 'var(--color-primary)' : 'transparent',
-                    color: drawerTab === tab ? 'white' : 'var(--text-muted)',
-                    cursor: 'pointer',
+                    fontSize: '0.825rem',
+                    fontWeight: 600,
                     textTransform: 'capitalize',
-                    whiteSpace: 'nowrap',
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: drawerTab === tab ? 'var(--color-primary)' : 'transparent',
+                    color: drawerTab === tab ? 'white' : 'var(--text-secondary)',
                   }}
                 >
                   {tab}
@@ -446,156 +377,133 @@ export default function FarmsPage() {
             </div>
 
             {drawerTab === 'profile' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Registered Owner:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedFarm.owner}</strong>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTATE IDENTITY</span>
+                  <p style={{ margin: '4px 0 0 0', fontWeight: 600, color: 'var(--text-primary)' }}>{selectedFarm.name}</p>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>License: {selectedFarm.regNumber}</p>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Size: {selectedFarm.size}</p>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>GPS Coordinates:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedFarm.coords}</strong>
+                <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>GPS BOUNDARIES</span>
+                  <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-primary)' }}>Coordinates: {selectedFarm.coords}</p>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Soil Type: {selectedFarm.soilType}</p>
+                  <p style={{ margin: '2px 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Water Source: {selectedFarm.waterSources}</p>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Altitude:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedFarm.altitude}</strong>
+
+                <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
+                  <button
+                    onClick={() => { setDrawerOpen(false); handleOpenEditModal(selectedFarm); }}
+                    className={styles.inspectBtn}
+                    style={{ flex: 1 }}
+                  >
+                    <Edit3 className="w-4 h-4 mr-2" />
+                    <span>Edit Estate Credentials</span>
+                  </button>
+                  <button
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    className={styles.deleteBtn}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    <span>Unregister</span>
+                  </button>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Soil Profile:</span>
-                  <strong style={{ color: 'var(--text-primary)' }}>{selectedFarm.soilType}</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Water Sources:</span>
-                  <strong style={{ color: 'var(--color-primary-light)' }}>{selectedFarm.waterSources}</strong>
-                </div>
-              </div>
-            )}
-
-            {drawerTab === 'land' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>LINKED FIELD PARCELS</span>
-                {['North Field Alpha (18.2 ha)', 'East Orchard Beta (8.3 ha)', 'Silo Hill Gamma (24.3 ha)'].map((p, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-base)', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{p}</span>
-                    <button onClick={() => router.push('/fields')} style={{ background: 'none', border: 'none', color: 'var(--color-primary-light)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700 }}>Inspect Parcel →</button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {drawerTab === 'crops' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>CURRENT SEASON CROP CYCLES</span>
-                <div style={{ background: 'var(--bg-base)', padding: '10px', borderRadius: '8px', borderLeft: '3px solid var(--color-primary)' }}>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>Pioneer H-32 Hybrid Maize</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Vegetative Development Stage • Expected Harvest: Aug 2026</div>
-                </div>
-              </div>
-            )}
-
-            {drawerTab === 'assets' && (
-              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ASSIGNED FLEET & STORAGE</span>
-                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>3 Tractors, 1 Harvester, 2 Grain Silos (500 Ton Capacity)</p>
-              </div>
-            )}
-
-            {drawerTab === 'finance' && (
-              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTATE FINANCIAL SUMMARY</span>
-                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Monthly Operating Revenue: <strong>${selectedFarm.monthlyRevenue.toLocaleString()}</strong></p>
-                <p style={{ margin: '4px 0 0 0', color: 'var(--color-primary-light)', fontWeight: 700 }}>Profit Margin: 34.2%</p>
-              </div>
-            )}
-
-            {drawerTab === 'docs' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>COMMERCIAL PERMITS & TITLES</span>
-                {['Commercial Land Deed #KE-49201', 'GlobalGAP Certified License 2026', 'Water Rights Diversion Permit'].map((doc, idx) => (
-                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', background: 'var(--bg-base)', padding: '8px 12px', borderRadius: '8px' }}>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{doc}</span>
-                    <span style={{ color: 'var(--color-primary-light)', fontSize: '0.75rem', fontWeight: 700 }}>Verified ✓</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {drawerTab === 'history' && (
-              <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>ESTATE AUDIT LOG</span>
-                <p style={{ margin: '6px 0 0 0', color: 'var(--text-primary)' }}>Registered estate credentials updated by Timothy Kipsorem on 2026-08-01.</p>
               </div>
             )}
           </div>
         )}
       </DetailDrawer>
 
-      {/* REGISTER FARM MODAL */}
+      {/* REGISTER / EDIT FARM MODAL (CENTERED POPUP) */}
       <ModalShell
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="Register New Farm Estate"
-        subtitle="Add a new commercial agricultural estate to your enterprise portfolio."
+        title={editingFarm ? `Edit Estate: ${editingFarm.name}` : "Register New Farm Estate"}
+        subtitle={editingFarm ? "Update commercial estate details and boundary parameters." : "Add a new commercial agricultural estate to your enterprise portfolio."}
         footer={
           <>
-            <button onClick={() => setShowAddModal(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+            <button onClick={() => setShowAddModal(false)} className={styles.cancelBtn}>
               Cancel
             </button>
-            <button
-              onClick={() => {
-                const nameEl = document.getElementById('farm-name-input') as HTMLInputElement;
-                const locEl = document.getElementById('farm-location-input') as HTMLInputElement;
-                const sizeEl = document.getElementById('farm-size-input') as HTMLInputElement;
-
-                if (nameEl?.value) {
-                  const newFarm: FarmEstate = {
-                    id: `FRM-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-                    name: nameEl.value,
-                    owner: 'Timothy Kipsorem',
-                    regNumber: 'REG-KE-' + Math.floor(Math.random() * 900000 + 100000),
-                    location: locEl?.value || 'Nakuru Region, Kenya',
-                    size: sizeEl?.value || '50 Hectares',
-                    coords: '0.4500° S, 36.1000° E',
-                    altitude: '1,900 m ASL',
-                    soilType: 'Loam Soil',
-                    waterSources: 'Borehole',
-                    status: 'Active Operational',
-                    activeFieldsCount: 2,
-                    cropVarietiesCount: 2,
-                    livestockCount: 15,
-                    monthlyRevenue: 45000,
-                  };
-                  setFarms([newFarm, ...farms]);
-                }
-                setShowAddModal(false);
-                alert('New farm estate registered!');
-              }}
-              style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}
-            >
-              Register Farm
+            <button onClick={handleSaveFarmSubmit} className={styles.saveBtn}>
+              {editingFarm ? 'Save Changes' : 'Register Farm'}
             </button>
           </>
         }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="farm-name-input" label="Farm Estate Name" placeholder="e.g. Kericho Tea Estate" />
-          <Input id="farm-reg-input" label="Registration License #" placeholder="e.g. AGRI-KE-8842" />
-          <Input id="farm-location-input" label="Country & Region" placeholder="e.g. Kericho County, Kenya" />
-          <Input id="farm-size-input" label="Total Acreage / Size" placeholder="e.g. 250 Hectares" />
-          <Input id="farm-ops-input" label="Primary Operations" placeholder="e.g. Dairy & Horticulture" />
-          <Input id="farm-manager-input" label="Farm Manager Name" placeholder="e.g. Timothy Kip" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Farm Estate Name *</label>
+            <input 
+              type="text" 
+              value={farmForm.name} 
+              onChange={e => setFarmForm({ ...farmForm, name: e.target.value })}
+              placeholder="e.g. Kericho Tea Estate"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Registration License #</label>
+            <input 
+              type="text" 
+              value={farmForm.regNumber} 
+              onChange={e => setFarmForm({ ...farmForm, regNumber: e.target.value })}
+              placeholder="e.g. AGRI-KE-8842"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Location / Region *</label>
+            <input 
+              type="text" 
+              value={farmForm.location} 
+              onChange={e => setFarmForm({ ...farmForm, location: e.target.value })}
+              placeholder="e.g. Kericho County, Kenya"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Total Size / Acreage *</label>
+            <input 
+              type="text" 
+              value={farmForm.size} 
+              onChange={e => setFarmForm({ ...farmForm, size: e.target.value })}
+              placeholder="e.g. 250 Hectares"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Soil Profile</label>
+            <input 
+              type="text" 
+              value={farmForm.soilType} 
+              onChange={e => setFarmForm({ ...farmForm, soilType: e.target.value })}
+              placeholder="e.g. Clay Loam (pH 6.5)"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Water Source</label>
+            <input 
+              type="text" 
+              value={farmForm.waterSources} 
+              onChange={e => setFarmForm({ ...farmForm, waterSources: e.target.value })}
+              placeholder="e.g. Borehole & River Diversion"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
       </ModalShell>
 
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
         onClose={() => setDeleteConfirmOpen(false)}
-        onConfirm={() => {
-          if (selectedFarm) {
-            setFarms(prev => prev.filter(f => f.id !== selectedFarm.id));
-            setDrawerOpen(false);
-            alert(`Estate ${selectedFarm.name} unregistered.`);
-          }
-        }}
+        onConfirm={handleDeleteFarmSubmit}
         title="Unregister Farm Estate?"
         description="Are you sure you want to unregister this farm estate? Historical parcel data will be archived."
         confirmLabel="Unregister Estate"

@@ -6,11 +6,12 @@ import {
   Lock, Smartphone, Laptop, Download, Upload, AlertCircle, Award, KeyRound
 } from 'lucide-react';
 import { 
-  TabWorkspace, StatusBadge 
+  TabWorkspace, StatusBadge, useToast 
 } from '@farmerp/ui';
 import styles from './profile.module.css';
 
 export default function ProfilePage() {
+  const toast = useToast();
   const [fullName, setFullName] = useState('Timothy Kipsorem');
   const [title, setTitle] = useState('Chief Operating Officer & Owner');
   const [email, setEmail] = useState('timothy@agrifamm.local');
@@ -58,7 +59,7 @@ export default function ProfilePage() {
     localStorage.setItem('agrifamm_user_email', email);
     localStorage.setItem('agrifamm_user_phone', phone);
     window.dispatchEvent(new Event('agrifamm_profile_updated'));
-    alert('Profile details saved successfully across AgriSmart!');
+    toast.success('Profile details saved successfully across AgriSmart!');
   };
 
   const tabs = [
@@ -220,9 +221,9 @@ export default function ProfilePage() {
             </div>
             <button 
               onClick={() => {
-                if (!currentPass || !newPass) { alert('Please enter current and new password'); return; }
-                if (newPass !== confirmPass) { alert('Passwords do not match'); return; }
-                alert('Password updated successfully!');
+                if (!currentPass || !newPass) { toast.error('Please enter current and new password'); return; }
+                if (newPass !== confirmPass) { toast.error('Passwords do not match'); return; }
+                toast.success('Password updated successfully!');
                 setCurrentPass(''); setNewPass(''); setConfirmPass('');
               }} 
               className={styles.actionButton}
@@ -254,7 +255,7 @@ export default function ProfilePage() {
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>iPhone 15 Pro • Last active 3 hours ago</span>
                   </div>
                 </div>
-                <button onClick={() => alert('Session revoked')} style={{ background: 'none', border: '1px solid var(--border-subtle)', color: 'var(--color-danger)', padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer' }}>
+                <button onClick={() => toast.success('Session revoked successfully')} style={{ background: 'none', border: '1px solid var(--border-subtle)', color: 'var(--color-danger)', padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', cursor: 'pointer' }}>
                   Revoke Access
                 </button>
               </div>
@@ -316,7 +317,7 @@ export default function ProfilePage() {
         <div className={styles.settingsPanel}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>Uploaded Compliance Documents</h3>
-            <button onClick={() => alert('Select document file to upload')} className={styles.actionButton} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <button onClick={() => toast.info('Document uploader modal active. Select PDF or Image.')} className={styles.actionButton} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Upload size={16} /> Upload Document
             </button>
           </div>
@@ -330,7 +331,7 @@ export default function ProfilePage() {
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PDF • 2.4 MB • Uploaded May 12</span>
                 </div>
               </div>
-              <button onClick={() => alert('Downloading file...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer' }}>
+              <button onClick={() => toast.success('Downloading document PDF...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer' }}>
                 <Download size={18} />
               </button>
             </div>
@@ -343,7 +344,7 @@ export default function ProfilePage() {
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PDF • 1.1 MB • Uploaded Jan 04</span>
                 </div>
               </div>
-              <button onClick={() => alert('Downloading file...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer' }}>
+              <button onClick={() => toast.success('Downloading document PDF...')} style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer' }}>
                 <Download size={18} />
               </button>
             </div>

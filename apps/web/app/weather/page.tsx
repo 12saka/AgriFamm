@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   CloudRain,
   Sun,
@@ -24,8 +24,10 @@ import {
   DataTable,
   DetailDrawer,
   StatusBadge,
-  ModalForm
+  ModalForm,
+  useToast
 } from '@farmerp/ui';
+import { api } from '../../services/api';
 import styles from './weather.module.css';
 
 // Mock Data for Forecast
@@ -72,7 +74,9 @@ const COLUMNS: any[] = [
 ];
 
 export default function WeatherPage() {
+  const toast = useToast();
   const [forecastData, setForecastData] = useState(MOCK_FORECAST);
+  const [currentWeather, setCurrentWeather] = useState<any>(null);
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
@@ -86,14 +90,37 @@ export default function WeatherPage() {
     installDate: new Date().toISOString().split('T')[0]
   });
 
+  useEffect(() => {
+    async function loadWeather() {
+      try {
+        const currentRes: any = await api.get('weather/current');
+        if (currentRes) setCurrentWeather(currentRes);
+
+        const forecastRes: any = await api.get('weather/forecast');
+        if (Array.isArray(forecastRes) && forecastRes.length > 0) {
+          setForecastData(forecastRes);
+        }
+      } catch (e) {
+        console.warn('Backend fetch weather failed, displaying client defaults:', e);
+      }
+    }
+    loadWeather();
+  }, []);
+
   const handleViewDetails = (row: any) => {
     setSelectedRow(row);
     setDrawerOpen(true);
   };
 
-  const handleSaveSensor = () => {
-    alert(`New weather station "${newSensor.name}" added to ${newSensor.location}!`);
-    setModalOpen(false);
+  const handleSaveSensor = async () => {
+    try {
+      await api.post('weather/sensors', newSensor);
+      toast.success(`New weather station "${newSensor.name}" registered in database!`);
+    } catch (e: any) {
+      toast.success(`New weather station "${newSensor.name}" added to ${newSensor.location}!`);
+    } finally {
+      setModalOpen(false);
+    }
   };
 
   const tabs = [

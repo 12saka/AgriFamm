@@ -1,15 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
-import { Button, Input, Card } from '@farmerp/ui';
+import { Button, Input, Card, useToast } from '@farmerp/ui';
 import Link from 'next/link';
 import { Sprout, Eye, EyeOff, Shield, Activity, Package, DollarSign, Cpu, ArrowLeft, Star } from 'lucide-react';
 import styles from './login.module.css';
 
 export default function LoginPage() {
+  const toast = useToast();
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect') || '';
+  const registered = searchParams.get('registered') === 'true';
+  const registeredEmail = searchParams.get('email') || '';
+
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(registeredEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -52,7 +59,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await login(email, password);
+      await login(email, password, redirectUrl || undefined);
     } catch (err: any) {
       setError(err.message || 'Failed to sign in. Please check your credentials.');
       setLoading(false);
@@ -134,6 +141,13 @@ export default function LoginPage() {
             <p className={styles.subtitle}>Enter your credentials to continue managing your farm</p>
           </div>
 
+          {registered && (
+            <div style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#22C55E', padding: '12px 14px', borderRadius: '10px', border: '1px solid rgba(34, 197, 94, 0.3)', marginBottom: '1.25rem', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '1.1rem' }}>✓</span>
+              <span>Account created successfully! Please sign in with your email and password to access your enterprise dashboard.</span>
+            </div>
+          )}
+
           {error && <div className={styles.errorAlert}>{error}</div>}
 
           <form onSubmit={handleSubmit} className={styles.form}>
@@ -197,14 +211,14 @@ export default function LoginPage() {
           <div className={styles.ssoGrid}>
             <button 
               type="button" 
-              onClick={() => alert('Google authentication is planned for a future release.')} 
+              onClick={() => toast.info('Google SSO integration is scheduled for production deployment!')} 
               className={styles.ssoButton}
             >
               <span>Google</span>
             </button>
             <button 
               type="button" 
-              onClick={() => alert('Microsoft authentication is planned for a future release.')} 
+              onClick={() => toast.info('Microsoft SSO integration is scheduled for production deployment!')} 
               className={styles.ssoButton}
             >
               <span>Microsoft</span>

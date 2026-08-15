@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, X, Send, MessageSquare, Bot, HelpCircle, ArrowRight } from 'lucide-react';
+import { api } from '../../services/api';
 import styles from './AIAssistant.module.css';
 
 interface Message {
@@ -30,7 +31,7 @@ export default function AIAssistant() {
     { label: 'Irrigation recommendation 💧', query: 'Recommend irrigation for East Pasture' }
   ];
 
-  const handleSend = (textToSend: string) => {
+  const handleSend = async (textToSend: string) => {
     if (!textToSend.trim()) return;
 
     const newUserMessage: Message = {
@@ -43,8 +44,23 @@ export default function AIAssistant() {
     setInput('');
     setIsTyping(true);
 
-    // Simulate AI thinking and realistic agricultural feedback
-    setTimeout(() => {
+    try {
+      const res: any = await api.post('copilot/chat', { message: textToSend });
+      let botResponseText = res?.answer || res?.message || res?.response;
+      if (!botResponseText && res?.suggestedActions) {
+        botResponseText = `${res.message || 'Here are my findings:'}\n\nSuggested Actions: ${res.suggestedActions.join(', ')}`;
+      }
+      if (!botResponseText) {
+        botResponseText = "I'm analyzing your farm analytics data. Based on current telemetry, soil moisture and crop indices are within normal operational limits.";
+      }
+
+      setMessages(prev => [...prev, {
+        sender: 'bot',
+        text: botResponseText,
+        timestamp: new Date()
+      }]);
+    } catch (err) {
+      console.warn('Copilot API call failed, falling back to local agronomist rules:', err);
       let botResponseText = "I'm analyzing your farm analytics data. Let me get back to you with the exact recommendation.";
       const query = textToSend.toLowerCase();
 
@@ -60,15 +76,14 @@ export default function AIAssistant() {
         botResponseText = '💨 **Weather Spray Advisory**:\n\nWind speeds are currently **8 km/h** from the East, with a **12%** probability of rain.\n\n- **Status**: **SAFE TO SPRAY**.\n- *Tip: Complete chemical application before wind speeds rise above 15 km/h at 2:00 PM.*';
       }
 
-      const newBotMessage: Message = {
+      setMessages(prev => [...prev, {
         sender: 'bot',
         text: botResponseText,
         timestamp: new Date()
-      };
-
-      setMessages(prev => [...prev, newBotMessage]);
+      }]);
+    } finally {
       setIsTyping(false);
-    }, 1200);
+    }
   };
 
   useEffect(() => {

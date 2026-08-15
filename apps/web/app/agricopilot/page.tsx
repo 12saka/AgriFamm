@@ -8,8 +8,9 @@ import {
   TrendingUp, Droplets, Camera, Award, Lock, ArrowRight,
   Brain, FileText, CheckCircle, Upload, CheckCircle2, ChevronRight, Plus, Trash2, Eye
 } from 'lucide-react';
-import { StatusBadge, DetailDrawer } from '@farmerp/ui';
+import { StatusBadge, DetailDrawer, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './agricopilot.module.css';
 
 interface AIRecommendation {
@@ -29,19 +30,15 @@ interface AIRecommendation {
 
 const INITIAL_RECOMMENDATIONS: AIRecommendation[] = [
   {
-    id: 'REC-AI-901',
-    title: 'Fall Armyworm Infestation Risk - High Priority',
+    id: 'REC-901',
+    title: 'High Fall Armyworm Spore & Moth Density Warning',
     category: 'Pest & Disease',
     priority: 'High',
-    confidenceScore: 84,
-    affectedField: 'North Field Alpha (Maize)',
-    summary: 'Hyperlocal high humidity (88%) paired with V6 Maize growth stage and regional trap counts trigger a 84% Armyworm outbreak probability.',
-    reasoning: 'Maize whorls in North Field Alpha are at peak susceptibility. Nearby Uasin Gishu traps recorded >15 adult moths per night.',
-    evidence: [
-      'Relative Humidity: 88% sustained over 48h',
-      'Crop Development: V6 Whorl Stage (High Nutrient Tissue)',
-      'Regional Scouting Trap Count: 18 Spodoptera frugiperda / night',
-    ],
+    confidenceScore: 92,
+    affectedField: 'North Field Sector Alpha',
+    summary: 'Hyperlocal IoT sensor mesh detected 88% humidity coupled with V6 maize growth stage.',
+    reasoning: 'Fall Armyworm moth traps recorded 45 moths/night. Prevailing wind vectors indicate high oviposition risk.',
+    evidence: ['Humidity Sensor WX-04 > 85%', 'Pest Trap Count: 45 Moths', 'Maize Growth Stage: V6 Vegetative'],
     requiredInputs: ['Emamectin Benzoate 5% SG (250g)', 'Neem Extract Oil (2 Liters)'],
     expectedYieldImpact: '+18% Protected Yield (+3.2 Tons Maize)',
     timestamp: 'Today at 07:30 AM',
@@ -84,6 +81,7 @@ const INITIAL_RECOMMENDATIONS: AIRecommendation[] = [
 ];
 
 export default function AgriCoPilotPage() {
+  const toast = useToast();
   const { subscription, triggerUpgradeModal } = useSubscription();
   const [recommendations, setRecommendations] = useState<AIRecommendation[]>(INITIAL_RECOMMENDATIONS);
   const [selectedRec, setSelectedRec] = useState<AIRecommendation>(INITIAL_RECOMMENDATIONS[0]);
@@ -104,13 +102,20 @@ export default function AgriCoPilotPage() {
     return matchesSearch && matchesCategory;
   });
 
-  const handleSimulatePhotoUpload = () => {
+  const handleSimulatePhotoUpload = async () => {
     setPhotoDiagnosing(true);
     setDiagnosisResult(null);
-    setTimeout(() => {
-      setPhotoDiagnosing(false);
+    try {
+      const res: any = await api.post('copilot/chat', { 
+        message: 'Analyze crop leaf photo diagnosis for armyworm and leaf blight fungal risks', 
+        context: 'crop_health' 
+      });
+      setDiagnosisResult(res?.answer || res?.message || 'AI Diagnosis: Early Stage Maize Leaf Blight (Exserohilum turcicum) - 94% Confidence. Recommended Spray: Copper Oxychloride 50% WP.');
+    } catch (e) {
       setDiagnosisResult('AI Diagnosis: Early Stage Maize Leaf Blight (Exserohilum turcicum) - 94% Confidence. Recommended Spray: Copper Oxychloride 50% WP.');
-    }, 1200);
+    } finally {
+      setPhotoDiagnosing(false);
+    }
   };
 
   return (
@@ -144,7 +149,7 @@ export default function AgriCoPilotPage() {
           </div>
 
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button className={styles.actionBtn} onClick={() => alert('Neem spray task dispatched to Field Supervisor!')}>
+            <button className={styles.actionBtn} onClick={() => toast.success('Neem spray task dispatched to Field Supervisor!')}>
               Dispatch Neem Spray Task
             </button>
           </div>
@@ -273,10 +278,10 @@ export default function AgriCoPilotPage() {
 
             {/* Sticky Action Footer */}
             <div style={{ display: 'flex', gap: '10px', marginTop: 'auto', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
-              <button className={styles.actionBtn} onClick={() => alert('Task created from AI recommendation!')}>
+              <button className={styles.actionBtn} onClick={() => toast.success('Task created from AI recommendation!')}>
                 <Plus size={14} /> Create Operational Task
               </button>
-              <button className={styles.secondaryBtn} onClick={() => alert('Input reserved in warehouse inventory!')}>
+              <button className={styles.secondaryBtn} onClick={() => toast.success('Input reserved in warehouse inventory!')}>
                 Reserve Input in Stock
               </button>
               <button className={styles.secondaryBtn} onClick={() => setDeleteConfirmOpen(true)}>
@@ -326,7 +331,7 @@ export default function AgriCoPilotPage() {
                 <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                   Close
                 </button>
-                <button onClick={() => alert('Task Dispatched')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+                <button onClick={() => { setDrawerOpen(false); toast.success('Task dispatched to field team!'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                   Accept & Dispatch Task
                 </button>
               </div>
@@ -419,7 +424,7 @@ export default function AgriCoPilotPage() {
             if (selectedRec) {
               setRecommendations(prev => prev.filter(r => r.id !== selectedRec.id));
               setDrawerOpen(false);
-              alert(`AI Recommendation ${selectedRec.id} dismissed.`);
+              toast.success(`AI Recommendation ${selectedRec.id} dismissed.`);
             }
           }}
           title="Dismiss AI Recommendation?"

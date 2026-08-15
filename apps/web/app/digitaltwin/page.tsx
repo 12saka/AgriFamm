@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import AppLayout from '../../components/layout/AppLayout';
 import { 
   Box, Eye, Layers, Activity, Zap, Cpu, Wrench, Droplet, Sprout, 
   Beef, Sun, Wind, ChevronRight, Play, RotateCcw, AlertTriangle, ShieldCheck, 
   CheckCircle2, Plus, Trash2, Sliders, RefreshCw 
 } from 'lucide-react';
-import { StatusBadge, DetailDrawer } from '@farmerp/ui';
+import { StatusBadge, DetailDrawer, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './digitaltwin.module.css';
 
 interface TwinEntity {
@@ -79,6 +80,7 @@ const TWIN_ENTITIES: Record<string, TwinEntity> = {
 };
 
 export default function DigitalTwinPage() {
+  const toast = useToast();
   const [selectedEntityKey, setSelectedEntityKey] = useState<string>('field1');
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('3d');
   const [layers, setLayers] = useState({ fields: true, sensors: true, fleet: true, silos: true });
@@ -87,7 +89,35 @@ export default function DigitalTwinPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [activeScenario, setActiveScenario] = useState<string | null>(null);
 
-  const entity = TWIN_ENTITIES[selectedEntityKey] || TWIN_ENTITIES.field1;
+  const [entities, setEntities] = useState<Record<string, TwinEntity>>(TWIN_ENTITIES);
+
+  useEffect(() => {
+    async function loadTwin() {
+      try {
+        const data: any = await api.get('copilot/digital-twin/default-farm');
+        if (data && data.fields) {
+          const updated: Record<string, TwinEntity> = { ...TWIN_ENTITIES };
+          if (Array.isArray(data.fields) && data.fields.length > 0) {
+            updated.field1 = {
+              ...TWIN_ENTITIES.field1,
+              name: `${data.fields[0].name || 'Primary Sector'} (${data.fields[0].cropType || 'Crop'})`,
+              metrics: {
+                ...TWIN_ENTITIES.field1.metrics,
+                'NDVI Vegetative': `${(data.ndviIndex || 0.84 * 100).toFixed(0)}% Healthy`,
+                'Soil Moisture': `${data.soilMoisturePercentage || 38}% Optimal`,
+              }
+            };
+          }
+          setEntities(updated);
+        }
+      } catch (e) {
+        console.warn('Backend fetch digital twin failed, using local twin defaults:', e);
+      }
+    }
+    loadTwin();
+  }, []);
+
+  const entity = entities[selectedEntityKey] || entities.field1;
 
   const toggleLayer = (key: keyof typeof layers) => {
     setLayers(prev => ({ ...prev, [key]: !prev[key] }));
@@ -95,7 +125,7 @@ export default function DigitalTwinPage() {
 
   const handleSimulateScenario = (scenName: string) => {
     setActiveScenario(scenName);
-    alert(`What-If Simulation Active: ${scenName}. Telemetry maps recalculated.`);
+    toast.success(`What-If Simulation Active: ${scenName}. Telemetry maps recalculated.`);
   };
 
   return (
@@ -322,7 +352,7 @@ export default function DigitalTwinPage() {
                 <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                   Close
                 </button>
-                <button onClick={() => alert('Service Scheduled')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+                <button onClick={() => { setDrawerOpen(false); toast.success('Service inspection scheduled!'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                   Schedule Service / Task
                 </button>
               </div>
@@ -420,7 +450,7 @@ export default function DigitalTwinPage() {
           onConfirm={() => {
             if (entity) {
               setDrawerOpen(false);
-              alert(`Entity ${entity.name} removed.`);
+              toast.success(`Entity ${entity.name} removed.`);
             }
           }}
           title="Remove Twin Entity?"

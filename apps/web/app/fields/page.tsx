@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { 
   Compass, MapPin, Layers, Sprout, Plus, Building, 
   Beef, Globe, Thermometer, Droplet, Eye, Filter, Download, 
   RotateCcw, Maximize2, Trash2, Calendar, CheckCircle2, Clock, Wrench, FileText, AlertTriangle 
 } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, StatusBadge, Card, Input, DetailDrawer } from '@farmerp/ui';
+import { KPICard, TabWorkspace, DataTable, StatusBadge, Card, Input, DetailDrawer, useToast } from '@farmerp/ui';
 import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './fields.module.css';
 
 interface FieldPlot {
@@ -101,6 +103,8 @@ const INITIAL_FIELDS: FieldPlot[] = [
 ];
 
 export default function FieldsPage() {
+  const router = useRouter();
+  const toast = useToast();
   const [fieldList, setFieldList] = useState<FieldPlot[]>(INITIAL_FIELDS);
   const [selectedField, setSelectedField] = useState<FieldPlot | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -113,20 +117,153 @@ export default function FieldsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [cropFilter, setCropFilter] = useState('All');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'soil' | 'crop' | 'irrigation' | 'tasks' | 'inputs' | 'yield' | 'scouting'>('overview');
+  const uniqueCrops = Array.from(new Set(fieldList.map((f: FieldPlot) => f.crop.split(' ')[0])));
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedFarmId = localStorage.getItem('agrifamm_active_farm_id') || '1';
-      setActiveFarmId(savedFarmId);
-
-      const savedName = localStorage.getItem('agrifamm_farm_name');
-      const savedLoc = localStorage.getItem('agrifamm_farm_location');
-      if (savedName) setFarmName(savedName);
-      if (savedLoc) setFarmLocation(savedLoc);
+    async function loadFields() {
+      try {
+        const data: any = await api.get('fields');
+        const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : null;
+        if (list) {
+          const mapped: FieldPlot[] = list.map((f: any) => ({
+            id: f.id,
+            farmId: f.farmId || '1',
+            name: f.name || 'Field Sector',
+            size: `${f.size || 25} Acres`,
+            coords: f.coordinates || f.coords || '36.3218° E, 0.2894° S',
+            crop: f.cropType || f.crop || 'Unplanted',
+            soil: f.soilType || f.soil || 'Clay Loam (pH 6.5)',
+            drainage: f.drainage || 'Optimal',
+            allocatedLivestock: f.allocatedLivestock || 'None',
+            ndviScore: f.ndviScore || 0.84,
+            npk: f.npk || { n: 120, p: 45, k: 90 },
+            plantingDate: f.plantingDate || '2026-04-05',
+            expectedHarvest: f.expectedHarvest || '2026-08-15',
+            assignedWorker: f.assignedWorker || 'Field Supervisor',
+            irrigationStatus: f.irrigationStatus || 'Drip System Active',
+          }));
+          setFieldList(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch fields failed, using client defaults:', e);
+      }
     }
+    loadFields();
   }, []);
 
-  const activeFields = fieldList.filter(f => (!f.farmId || f.farmId === activeFarmId) &&
+  // Field Form State for Autopick & Clear
+  const [editingField, setEditingField] = useState<FieldPlot | null>(null);
+  const [fieldForm, setFieldForm] = useState({
+    name: '',
+    size: '30 Acres',
+    coords: '36.3210° E, 0.2850° S',
+    crop: 'Maize Hybrid',
+    soil: 'Clay Loam (pH 6.5)',
+    allocatedLivestock: '12 Dairy Cattle',
+    assignedWorker: 'Timothy Kiprop',
+  });
+
+  const handleOpenCreateFieldModal = () => {
+    setEditingField(null);
+    setFieldForm({
+      name: '',
+      size: '30 Acres (12.1 ha)',
+      coords: '36.3210° E, 0.2850° S',
+      crop: 'Maize (DK8031)',
+      soil: 'Clay Loam (pH 6.5)',
+      allocatedLivestock: 'Rotational Grazing',
+      assignedWorker: 'Timothy Kiprop',
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditFieldModal = (field: FieldPlot) => {
+    setEditingField(field);
+    setFieldForm({
+      name: field.name,
+      size: field.size,
+      coords: field.coords,
+      crop: field.crop,
+      soil: field.soil,
+      allocatedLivestock: field.allocatedLivestock,
+      assignedWorker: field.assignedWorker,
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSaveFieldSubmit = async () => {
+    if (!fieldForm.name.trim()) {
+      toast.error('Field Sector Name is required.');
+      return;
+    }
+
+    if (editingField) {
+      try {
+        if (editingField.id && !editingField.id.startsWith('FLD-')) {
+          await api.patch(`fields/${editingField.id}`, {
+            name: fieldForm.name,
+            size: parseFloat(fieldForm.size) || 30,
+            cropType: fieldForm.crop,
+            soilType: fieldForm.soil,
+          });
+        }
+
+        const updatedField: FieldPlot = {
+          ...editingField,
+          name: fieldForm.name,
+          size: fieldForm.size,
+          coords: fieldForm.coords,
+          crop: fieldForm.crop,
+          soil: fieldForm.soil,
+          allocatedLivestock: fieldForm.allocatedLivestock,
+          assignedWorker: fieldForm.assignedWorker,
+        };
+
+        setFieldList(prev => prev.map(f => (f.id === editingField.id ? updatedField : f)));
+        if (selectedField?.id === editingField.id) setSelectedField(updatedField);
+        setIsModalOpen(false);
+        toast.success(`Field plot "${updatedField.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update field plot: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('fields', {
+          name: fieldForm.name,
+          size: parseFloat(fieldForm.size) || 30,
+          cropType: fieldForm.crop,
+          soilType: fieldForm.soil,
+          coordinates: fieldForm.coords,
+        });
+
+        const newField: FieldPlot = {
+          id: created?.id || `FLD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          farmId: activeFarmId,
+          name: fieldForm.name,
+          size: fieldForm.size,
+          coords: fieldForm.coords,
+          crop: fieldForm.crop,
+          soil: fieldForm.soil,
+          drainage: 'Optimal',
+          allocatedLivestock: fieldForm.allocatedLivestock,
+          ndviScore: 0.88,
+          npk: { n: 110, p: 40, k: 80 },
+          plantingDate: new Date().toISOString().substring(0, 10),
+          expectedHarvest: '2026-09-01',
+          assignedWorker: fieldForm.assignedWorker,
+          irrigationStatus: 'Drip Irrigation Active',
+        };
+
+        setFieldList(prev => [newField, ...prev]);
+        setIsModalOpen(false);
+        toast.success(`Field plot "${newField.name}" registered successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to register field plot: ' + (e.message || 'Error'));
+      }
+    }
+  };
+
+  const activeFields = fieldList.filter(f => 
     (f.name.toLowerCase().includes(searchQuery.toLowerCase()) || f.id.toLowerCase().includes(searchQuery.toLowerCase())) &&
     (cropFilter === 'All' || f.crop.toLowerCase().includes(cropFilter.toLowerCase()))
   );
@@ -244,18 +381,17 @@ export default function FieldsPage() {
         primaryAction={{
           label: 'Add New Field',
           icon: <Plus size={16} />,
-          onClick: () => setIsModalOpen(true),
+          onClick: handleOpenCreateFieldModal,
         }}
         secondaryActions={[
           {
             label: 'View Farm Profile',
             icon: <Building size={16} />,
-            onClick: () => { window.location.href = '/farms'; },
+            onClick: () => router.push('/farms'),
           },
         ]}
       />
 
-      {/* FARM SITE DETAILS CARD */}
       <Card style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -267,21 +403,6 @@ export default function FieldsPage() {
               <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: '2px 0 0 0' }}>
                 <MapPin size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> {farmLocation}
               </p>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '1.25rem', fontSize: '0.85rem' }}>
-            <div style={{ background: 'var(--bg-base)', padding: '8px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Registration #</span>
-              <strong style={{ display: 'block', color: 'var(--text-primary)' }}>REG-KE-948201</strong>
-            </div>
-            <div style={{ background: 'var(--bg-base)', padding: '8px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Elevation</span>
-              <strong style={{ display: 'block', color: 'var(--text-primary)' }}>1,850m ASL</strong>
-            </div>
-            <div style={{ background: 'var(--bg-base)', padding: '8px 14px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Water Source</span>
-              <strong style={{ display: 'block', color: 'var(--color-primary-light)' }}>Drip & River Diversion</strong>
             </div>
           </div>
         </div>
@@ -306,63 +427,61 @@ export default function FieldsPage() {
             value: cropFilter,
             onChange: setCropFilter,
             options: [
-              { value: 'All', label: 'All Crop Covers' },
-              { value: 'Maize', label: 'Maize' },
-              { value: 'Beans', label: 'Beans' },
-              { value: 'Barley', label: 'Barley' },
+              { value: 'All', label: 'All Crops' },
+              ...uniqueCrops.map(c => ({ value: c, label: c }))
             ],
           },
         ]}
       />
 
-      {/* GEOSPATIAL MAP OVERVIEW CARD */}
       <div className={styles.mapCard} style={{ marginBottom: '1.5rem' }}>
         <div className={styles.mapHeader}>
           <h3 className={styles.mapTitle}>Geospatial Field Satellite Overview & Vegetation Heatmap</h3>
           <StatusBadge status="success" label="NDVI Sentinel-2 Active" size="sm" />
         </div>
-
         <div className={styles.mapFrame}>
-          <div className={styles.fieldPolygon1} onClick={() => handleViewDetails(fieldList[0])}>
+          <div className={styles.fieldPolygon1} onClick={() => fieldList[0] && handleViewDetails(fieldList[0])}>
             <Sprout size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
             <strong>North Field Alpha</strong>
-            <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>45 Acres • 18 Cattle</div>
           </div>
-
-          <div className={styles.fieldPolygon2} onClick={() => handleViewDetails(fieldList[1])}>
+          <div className={styles.fieldPolygon2} onClick={() => fieldList[1] && handleViewDetails(fieldList[1])}>
             <Sprout size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
             <strong>East Orchard Beta</strong>
-            <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>22 Acres • 12 Cattle</div>
           </div>
-
-          <div className={styles.fieldPolygon3} onClick={() => handleViewDetails(fieldList[2])}>
+          <div className={styles.fieldPolygon3} onClick={() => fieldList[2] && handleViewDetails(fieldList[2])}>
             <Beef size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: '4px' }} />
             <strong>Silo Hill Gamma</strong>
-            <div style={{ fontSize: '0.65rem', opacity: 0.9 }}>60 Acres • 11 Stock</div>
           </div>
         </div>
       </div>
 
       <TabWorkspace tabs={mainTabs} />
 
-      {/* RICH 8-TAB FIELD DETAIL DRAWER */}
       <DetailDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         title={selectedField ? selectedField.name : 'Field Parcel Profile'}
         footer={
-          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <button
-              onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Trash2 size={14} /> Remove Parcel
-            </button>
-            <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
+              <button
+                onClick={() => { if (selectedField) { setIsDrawerOpen(false); handleOpenEditFieldModal(selectedField); } }}
+                style={{ flex: 1, background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Edit Parcel Credentials
+              </button>
+              <button
+                onClick={() => setDeleteConfirmOpen(true)}
+                style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <Trash2 size={14} /> Remove Parcel
+              </button>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem', gap: '8px' }}>
               <button onClick={() => setIsDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Soil test logged')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setIsDrawerOpen(false); toast.success('Soil NPK test record saved successfully!'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Record Soil Test
               </button>
             </div>
@@ -501,61 +620,89 @@ export default function FieldsPage() {
         )}
       </DetailDrawer>
 
-      {/* CREATE FIELD MODAL */}
+      {/* CENTERED EDIT / CREATE FIELD MODAL */}
       <ModalShell
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Register New Field Sector Plot"
-        subtitle="Define land parcel boundaries and assign initial crop covers."
+        title={editingField ? `Edit Field: ${editingField.name}` : "Register New Field Sector Plot"}
+        subtitle={editingField ? "Update land parcel acreage, soil profile, and crop cover." : "Define land parcel boundaries and assign initial crop covers."}
         footer={
           <>
             <button onClick={() => setIsModalOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
               Cancel
             </button>
-            <button
-              onClick={() => {
-                const nameEl = document.getElementById('field-name-input') as HTMLInputElement;
-                const sizeEl = document.getElementById('field-size-input') as HTMLInputElement;
-                const coordsEl = document.getElementById('field-coords-input') as HTMLInputElement;
-                const cropEl = document.getElementById('field-crop-input') as HTMLInputElement;
-
-                if (nameEl?.value) {
-                  const created: FieldPlot = {
-                    id: `FLD-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-                    farmId: activeFarmId,
-                    name: nameEl.value,
-                    size: sizeEl?.value || '30 Acres',
-                    coords: coordsEl?.value || '36.3210° E, 0.2850° S',
-                    crop: cropEl?.value || 'Maize Hybrid',
-                    soil: 'Clay Loam (pH 6.5)',
-                    drainage: 'Optimal',
-                    allocatedLivestock: 'None',
-                    ndviScore: 0.88,
-                    npk: { n: 110, p: 40, k: 80 },
-                    plantingDate: '2026-05-01',
-                    expectedHarvest: '2026-09-01',
-                    assignedWorker: 'Timothy Kiprop',
-                    irrigationStatus: 'Drip Irrigation Active',
-                  };
-                  setFieldList([created, ...fieldList]);
-                }
-                setIsModalOpen(false);
-                alert('Field plot created!');
-              }}
-              style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}
-            >
-              Register Field Plot
+            <button onClick={handleSaveFieldSubmit} style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+              {editingField ? 'Save Changes' : 'Register Field Plot'}
             </button>
           </>
         }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="field-name-input" label="Field Sector Name" placeholder="e.g. West Meadow Delta" />
-          <Input id="field-size-input" label="Acreage Size" placeholder="30 Acres (12.1 ha)" />
-          <Input id="field-coords-input" label="GPS Coordinates" placeholder="36.3210° E, 0.2850° S" />
-          <Input id="field-crop-input" label="Planned Crop / Pasture" placeholder="Maize / Beans" />
-          <Input id="field-stock-input" label="Allocated Livestock" placeholder="e.g. 15 Dairy Cattle" />
-          <Input id="field-soil-input" label="Soil Profile & pH" placeholder="Loam Soil (pH 6.6)" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Field Sector Name *</label>
+            <input 
+              type="text" 
+              value={fieldForm.name} 
+              onChange={e => setFieldForm({ ...fieldForm, name: e.target.value })}
+              placeholder="e.g. West Meadow Delta"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Acreage Size</label>
+            <input 
+              type="text" 
+              value={fieldForm.size} 
+              onChange={e => setFieldForm({ ...fieldForm, size: e.target.value })}
+              placeholder="30 Acres (12.1 ha)"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>GPS Coordinates</label>
+            <input 
+              type="text" 
+              value={fieldForm.coords} 
+              onChange={e => setFieldForm({ ...fieldForm, coords: e.target.value })}
+              placeholder="36.3210° E, 0.2850° S"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Planned Crop / Pasture</label>
+            <input 
+              type="text" 
+              value={fieldForm.crop} 
+              onChange={e => setFieldForm({ ...fieldForm, crop: e.target.value })}
+              placeholder="Maize / Beans"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Soil Profile & pH</label>
+            <input 
+              type="text" 
+              value={fieldForm.soil} 
+              onChange={e => setFieldForm({ ...fieldForm, soil: e.target.value })}
+              placeholder="Clay Loam (pH 6.5)"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Allocated Livestock</label>
+            <input 
+              type="text" 
+              value={fieldForm.allocatedLivestock} 
+              onChange={e => setFieldForm({ ...fieldForm, allocatedLivestock: e.target.value })}
+              placeholder="e.g. 15 Dairy Cattle"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
       </ModalShell>
 
@@ -566,7 +713,7 @@ export default function FieldsPage() {
           if (selectedField) {
             setFieldList(prev => prev.filter(f => f.id !== selectedField.id));
             setIsDrawerOpen(false);
-            alert(`Field parcel ${selectedField.name} removed.`);
+            toast.success(`Field parcel ${selectedField.name} removed.`);
           }
         }}
         title="Remove Field Parcel?"

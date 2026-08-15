@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { 
   LayoutDashboard, Home, MapPin, Sprout, Beef, Warehouse, 
   Package, DollarSign, Wrench, Users, Calendar, CloudSun, 
-  BarChart3, Bell, Settings, User, Sparkles, Layers
+  BarChart3, Bell, Settings, User, Sparkles, Layers, Camera
 } from 'lucide-react';
 import { ROUTE_CONFIGS } from '../../config/routes';
 import styles from './Sidebar.module.css';
@@ -29,6 +29,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   CloudSun: <CloudSun className="w-5 h-5" />,
   BarChart3: <BarChart3 className="w-5 h-5" />,
   Bell: <Bell className="w-5 h-5" />,
+  Camera: <Camera className="w-5 h-5" style={{ color: '#10B981' }} />,
   Settings: <Settings className="w-5 h-5" />,
   User: <User className="w-5 h-5" />,
 };

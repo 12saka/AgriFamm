@@ -1,7 +1,17 @@
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${BASE_URL}/api/${endpoint.replace(/^\//, '')}`;
+  let cleanEndpoint = endpoint.replace(/^\//, '');
+  
+  if (typeof window !== 'undefined' && options.method === 'GET' && !cleanEndpoint.includes('farmId=')) {
+    const farmId = localStorage.getItem('agrifamm_farm_id');
+    if (farmId) {
+      const separator = cleanEndpoint.includes('?') ? '&' : '?';
+      cleanEndpoint = `${cleanEndpoint}${separator}farmId=${encodeURIComponent(farmId)}`;
+    }
+  }
+
+  const url = `${BASE_URL}/api/${cleanEndpoint}`;
   
   const headers = new Headers(options.headers || {});
   headers.set('Content-Type', 'application/json');

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
 
 export interface Transaction {
   id: string;
@@ -98,8 +99,29 @@ export const EcosystemProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [transactions, setTransactions] = useState<Transaction[]>([
     { id: 'TRX-101', date: new Date().toISOString().split('T')[0], category: 'Crop Sales', description: 'ABC Millers - 500 Maize Bags', type: 'Income', amount: 2400000 },
     { id: 'TRX-102', date: new Date().toISOString().split('T')[0], category: 'Fertiliser', description: 'DAP 50kg bags (10 Bags)', type: 'Expense', amount: 35000 },
-    { id: 'TRX-103', date: new Date().toISOString().split('T')[0], category: 'Labour', description: 'Field A Weeding & Spraying', type: 'Expense', amount: 5000 },
   ]);
+
+  useEffect(() => {
+    async function loadFinance() {
+      try {
+        const data: any = await api.get('finance');
+        if (Array.isArray(data)) {
+          const mapped: Transaction[] = data.map((t: any) => ({
+            id: t.id,
+            date: t.date ? new Date(t.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+            category: t.category || 'General',
+            description: t.description || 'Transaction Record',
+            type: t.type === 'INCOME' ? 'Income' : 'Expense',
+            amount: t.amount || 0,
+          }));
+          setTransactions(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch finance transactions failed, using defaults:', e);
+      }
+    }
+    loadFinance();
+  }, []);
 
   const [crops, setCrops] = useState<CropRecord[]>([
     {

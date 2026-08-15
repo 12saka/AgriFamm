@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { Button, Input, Card } from '@farmerp/ui';
 import Link from 'next/link';
-import { Sprout, Eye, EyeOff, Shield, Activity, Package, DollarSign, ArrowLeft, Star, Check } from 'lucide-react';
+import { Sprout, Eye, EyeOff, Shield, Activity, Package, DollarSign, ArrowLeft, Star, Check, Camera, Upload, User as UserIcon } from 'lucide-react';
 import styles from './register.module.css';
 
 export default function RegisterPage() {
   const { register } = useAuth();
+  const searchParams = useSearchParams();
+  const planFromUrl = searchParams.get('plan') || '';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,9 +20,51 @@ export default function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [agreeToTerms, setAgreeToTerms] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxDim = 320;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxDim) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            }
+          } else {
+            if (height > maxDim) {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressed = canvas.toDataURL('image/jpeg', 0.85);
+            setAvatarUrl(compressed);
+          } else {
+            setAvatarUrl(event.target?.result as string);
+          }
+        };
+        img.src = event.target?.result as string;
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Live password strength indicator
   const [passwordStrength, setPasswordStrength] = useState({ label: '', color: '', width: '0%' });
@@ -70,7 +115,7 @@ export default function RegisterPage() {
     setLoading(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
     try {
-      await register(email, password, fullName);
+      await register(email, password, fullName, phone, avatarUrl || undefined, planFromUrl || undefined);
     } catch (err: any) {
       setError(err.message || 'Failed to create account. Please try again.');
       setLoading(false);
@@ -155,6 +200,28 @@ export default function RegisterPage() {
           {error && <div className={styles.errorAlert}>{error}</div>}
 
           <form onSubmit={handleSubmit} className={styles.form}>
+            {/* AVATAR PHOTO UPLOAD SECTION */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '1rem' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '8px' }}>Profile Photo / Farm Logo</label>
+              <div style={{ position: 'relative', width: '80px', height: '80px' }}>
+                <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'var(--bg-base)', border: '2px dashed var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <UserIcon style={{ width: '32px', height: '32px', color: 'var(--text-muted)' }} />
+                  )}
+                </div>
+                <label 
+                  htmlFor="avatar-upload" 
+                  style={{ position: 'absolute', bottom: 0, right: 0, background: 'var(--color-primary)', color: 'white', padding: '6px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }}
+                  title="Upload profile photo"
+                >
+                  <Camera size={14} />
+                  <input id="avatar-upload" type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
+                </label>
+              </div>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px' }}>Click camera icon to upload photo</span>
+            </div>
             <div className={styles.nameRow}>
               <Input
                 label="First Name"

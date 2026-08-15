@@ -5,7 +5,10 @@ import { AuthProvider } from '../hooks/useAuth';
 import { SubscriptionProvider } from '../hooks/useSubscription';
 import { OfflineSyncProvider } from '../hooks/useOfflineSync';
 import { EcosystemProvider } from '../hooks/useEcosystem';
+import { ToastProvider } from '@farmerp/ui';
 import AIAssistant from '../components/ai/AIAssistant';
+
+import { SettingsProvider } from '../hooks/useSettings';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -45,8 +48,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SubscriptionProvider>
             <OfflineSyncProvider>
               <EcosystemProvider>
-                {children}
-                <AIAssistant />
+                <SettingsProvider>
+                  <ToastProvider>
+                    {children}
+                    <AIAssistant />
+                  </ToastProvider>
+                </SettingsProvider>
               </EcosystemProvider>
             </OfflineSyncProvider>
           </SubscriptionProvider>

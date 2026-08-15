@@ -1,18 +1,32 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../../../hooks/useAuth';
+import { api } from '../../../services/api';
 import { Button, Input, Card } from '@farmerp/ui';
 import { 
   Sprout, User, Warehouse, MapPin, Briefcase, 
   Settings, Check, ArrowLeft, ArrowRight, Camera, 
-  Map, Compass, CheckCircle2 
+  Map, Compass, CheckCircle2, Crown, Star, Zap, Building2, DollarSign 
 } from 'lucide-react';
 import styles from './wizard.module.css';
 
+interface PlanOption {
+  id: string;
+  name: string;
+  price: string;
+  priceKES: string;
+  period: string;
+  desc: string;
+  features: string[];
+  icon: React.ReactNode;
+  popular: boolean;
+}
+
 export default function WizardPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   
   const [step, setStep] = useState(1);
@@ -43,12 +57,69 @@ export default function WizardPage() {
   const [farmLogoMock, setFarmLogoMock] = useState<string | null>(null);
   const [primaryFocus, setPrimaryFocus] = useState('Maize and Dairy Cattle');
 
-  // Load name from auth user
+  // Step 6: Plan Selection
+  const [selectedPlan, setSelectedPlan] = useState('starter');
+
+  const planOptions: PlanOption[] = [
+    {
+      id: 'starter',
+      name: 'Starter',
+      price: '$9',
+      priceKES: 'KSh 1,170',
+      period: '/month',
+      desc: 'Essential tools for smallholder and family farms.',
+      features: ['1 Farm', 'Up to 10 Hectares', '2 Users', 'Basic Crop & Livestock Logs', 'Weather Alerts'],
+      icon: <Zap className="w-5 h-5" />,
+      popular: false,
+    },
+    {
+      id: 'professional',
+      name: 'Professional',
+      price: '$29',
+      priceKES: 'KSh 3,770',
+      period: '/month',
+      desc: 'Advanced analytics, storage tracking, and team tools.',
+      features: ['3 Farms', 'Up to 100 Hectares', '5 Users', 'Silo & Warehouse Tracking', 'Finance & Budgets', 'Reports Export (PDF/CSV)', 'Email & SMS Alerts'],
+      icon: <Star className="w-5 h-5" />,
+      popular: true,
+    },
+    {
+      id: 'business',
+      name: 'Business',
+      price: '$79',
+      priceKES: 'KSh 10,270',
+      period: '/month',
+      desc: 'For commercial farms with crew tracking and AI insights.',
+      features: ['10 Farms', 'Up to 1,000 Hectares', '20 Users', 'Full Payroll & Task Dispatch', 'GPS Field Tracking', 'AI Crop Diagnosis', 'Custom API Integrations'],
+      icon: <Crown className="w-5 h-5" />,
+      popular: false,
+    },
+    {
+      id: 'enterprise',
+      name: 'Enterprise',
+      price: 'Custom',
+      priceKES: 'Contact Sales',
+      period: '',
+      desc: 'Complete solution for agribusinesses and large estates.',
+      features: ['Unlimited Farms', 'Unlimited Hectares', 'Unlimited Users', 'Satellite GIS Mapping', 'Dedicated Hosting', '24/7 SLA Account Manager'],
+      icon: <Building2 className="w-5 h-5" />,
+      popular: false,
+    },
+  ];
+
+  // Load name from auth user & plan from query
   useEffect(() => {
     if (user && user.name) {
       setFarmerName(user.name);
     }
-  }, [user]);
+    const planParam = searchParams.get('plan');
+    if (planParam && planOptions.some(p => p.id === planParam)) {
+      setSelectedPlan(planParam);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, searchParams]);
+
+  const TOTAL_STEPS = 6;
 
   // Validation checkers per step
   const isStep1Valid = farmerName.trim() && phone.trim().length >= 8;
@@ -56,6 +127,7 @@ export default function WizardPage() {
   const isStep3Valid = country.trim() && region.trim();
   const isStep4Valid = true; // Optional fields
   const isStep5Valid = primaryFocus.trim();
+  const isStep6Valid = selectedPlan.trim();
 
   const handleNext = () => {
     if (step === 1 && !isStep1Valid) return;
@@ -63,7 +135,7 @@ export default function WizardPage() {
     if (step === 3 && !isStep3Valid) return;
     if (step === 4 && !isStep4Valid) return;
     
-    if (step < 5) {
+    if (step < TOTAL_STEPS) {
       setStep(step + 1);
     }
   };
@@ -81,9 +153,25 @@ export default function WizardPage() {
     setCoordinates(`${lat}° S, ${lng}° E (Nairobi Valley)`);
   };
 
-  const handleFinish = () => {
-    // Save onboarding state to localStorage
+  const handleFinish = async () => {
+    // Save onboarding state to backend
+    try {
+      const createdFarm: any = await api.post('farms/onboard', {
+        name: farmName || `${farmerName}'s Farmstead`,
+        size: parseFloat(farmSize || '50'),
+        location: `${region}, ${country}`,
+        description: `${farmType} - ${primaryFocus}`,
+      });
+      if (createdFarm && createdFarm.id) {
+        localStorage.setItem('farmerp_farm_id', createdFarm.id);
+      }
+    } catch (e) {
+      console.warn('Backend farm onboarding API call failed, continuing with client state:', e);
+    }
+
+    // Save onboarding state to localStorage & cookies
     localStorage.setItem('agrifamm_onboarded', 'true');
+    document.cookie = 'agrifamm_onboarded=true; path=/; max-age=31536000; SameSite=Lax';
     localStorage.setItem('agrifamm_farmer_name', farmerName);
     localStorage.setItem('agrifamm_farm_name', farmName);
     localStorage.setItem('agrifamm_farm_size', `${farmSize} ${farmUnit}`);
@@ -91,9 +179,10 @@ export default function WizardPage() {
     localStorage.setItem('agrifamm_location', `${region}, ${country}`);
     localStorage.setItem('agrifamm_coordinates', coordinates || 'Detected automatically');
     localStorage.setItem('agrifamm_primary_focus', primaryFocus);
+    localStorage.setItem('agrifamm_selected_plan', selectedPlan);
 
     // Redirect to Dashboard
-    router.push('/dashboard');
+    window.location.href = '/dashboard';
   };
 
   // Mock photo upload triggers
@@ -103,6 +192,18 @@ export default function WizardPage() {
 
   const handleLogoMock = () => {
     setFarmLogoMock('https://images.unsplash.com/photo-1595152772835-219674b2a8a6?auto=format&fit=crop&q=80&w=120');
+  };
+
+  const stepIsValid = (s: number) => {
+    switch (s) {
+      case 1: return isStep1Valid;
+      case 2: return isStep2Valid;
+      case 3: return isStep3Valid;
+      case 4: return isStep4Valid;
+      case 5: return isStep5Valid;
+      case 6: return isStep6Valid;
+      default: return true;
+    }
   };
 
   return (
@@ -121,7 +222,8 @@ export default function WizardPage() {
             { nr: 2, label: 'Farm', icon: <Warehouse className="w-4 h-4" /> },
             { nr: 3, label: 'Location', icon: <MapPin className="w-4 h-4" /> },
             { nr: 4, label: 'Business', icon: <Briefcase className="w-4 h-4" /> },
-            { nr: 5, label: 'Summary', icon: <Check className="w-4 h-4" /> }
+            { nr: 5, label: 'Summary', icon: <Settings className="w-4 h-4" /> },
+            { nr: 6, label: 'Plan', icon: <DollarSign className="w-4 h-4" /> }
           ].map((item) => (
             <div key={item.nr} className={styles.stepIndicator}>
               <div 
@@ -132,7 +234,7 @@ export default function WizardPage() {
                 {step > item.nr ? <Check className="w-4 h-4" /> : item.icon}
               </div>
               <span className={styles.stepLabel}>{item.label}</span>
-              {item.nr < 5 && <div className={`${styles.stepLine} ${step > item.nr ? styles.stepLineCompleted : ''}`} />}
+              {item.nr < TOTAL_STEPS && <div className={`${styles.stepLine} ${step > item.nr ? styles.stepLineCompleted : ''}`} />}
             </div>
           ))}
         </div>
@@ -333,7 +435,7 @@ export default function WizardPage() {
             {step === 5 && (
               <div className={styles.stepContent}>
                 <h2 className={styles.stepTitle}>Review and Confirm</h2>
-                <p className={styles.stepDesc}>Everything looks solid! Review your farm preferences below before completing onboarding.</p>
+                <p className={styles.stepDesc}>Everything looks solid! Review your farm preferences below before choosing a plan.</p>
 
                 {/* Farm Logo upload mock */}
                 <div className={styles.photoUploadContainer}>
@@ -384,10 +486,60 @@ export default function WizardPage() {
                     <strong>{region}, {country}</strong>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* STEP 6: CHOOSE YOUR PLAN */}
+            {step === 6 && (
+              <div className={styles.stepContent}>
+                <h2 className={styles.stepTitle}>Choose Your Plan</h2>
+                <p className={styles.stepDesc}>
+                  Select the subscription tier that fits your farm. All plans start with a <strong>14-day free trial</strong> — no payment required now.
+                </p>
+
+                <div className={styles.planGrid}>
+                  {planOptions.map((plan) => (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => setSelectedPlan(plan.id)}
+                      className={`${styles.planCard} ${selectedPlan === plan.id ? styles.planCardSelected : ''} ${plan.popular ? styles.planCardPopular : ''}`}
+                    >
+                      {plan.popular && <span className={styles.planBadge}>Most Popular</span>}
+                      {selectedPlan === plan.id && (
+                        <div className={styles.planCheckmark}>
+                          <CheckCircle2 className="w-5 h-5" />
+                        </div>
+                      )}
+
+                      <div className={styles.planHeader}>
+                        <div className={`${styles.planIcon} ${selectedPlan === plan.id ? styles.planIconSelected : ''}`}>
+                          {plan.icon}
+                        </div>
+                        <h3 className={styles.planName}>{plan.name}</h3>
+                        <div className={styles.planPriceRow}>
+                          <span className={styles.planPrice}>{plan.price}</span>
+                          {plan.period && <span className={styles.planPeriod}>{plan.period}</span>}
+                        </div>
+                        <span className={styles.planPriceKES}>{plan.priceKES}</span>
+                        <p className={styles.planDesc}>{plan.desc}</p>
+                      </div>
+
+                      <ul className={styles.planFeatures}>
+                        {plan.features.map((feat) => (
+                          <li key={feat} className={styles.planFeatureItem}>
+                            <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </button>
+                  ))}
+                </div>
 
                 <div className={styles.completionAlert}>
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span>On completion, you will be redirected to the AgriFamm control panel with a guided tour.</span>
+                  <span>You'll start your 14-day free trial. You can upgrade or change plans anytime from Settings.</span>
                 </div>
               </div>
             )}
@@ -408,15 +560,11 @@ export default function WizardPage() {
                 <div />
               )}
 
-              {step < 5 ? (
+              {step < TOTAL_STEPS ? (
                 <Button 
                   type="button" 
                   onClick={handleNext}
-                  disabled={
-                    (step === 1 && !isStep1Valid) ||
-                    (step === 2 && !isStep2Valid) ||
-                    (step === 3 && !isStep3Valid)
-                  }
+                  disabled={!stepIsValid(step)}
                   className={styles.nextBtn}
                 >
                   <span>Continue</span>
@@ -426,11 +574,11 @@ export default function WizardPage() {
                 <Button 
                   type="button" 
                   onClick={handleFinish}
-                  disabled={!isStep5Valid}
+                  disabled={!isStep6Valid}
                   className={styles.finishBtn}
                 >
-                  <span>Finish Setup</span>
-                  <Check className="w-4 h-4 ml-2" />
+                  <span>Start Free Trial</span>
+                  <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
               )}
             </div>

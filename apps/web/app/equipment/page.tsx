@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Tractor, Download, Plus, Wrench, Fuel, ShieldAlert, TrendingDown, Clock, Camera, Trash2, Calendar, User, FileText, CheckCircle2 } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, ProgressGauge, Input } from '@farmerp/ui';
-import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields } from '../../components/page';
+import React, { useState, useEffect } from 'react';
+import { Tractor, Download, Plus, Wrench, Fuel, ShieldAlert, Trash2 } from 'lucide-react';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ProgressGauge, useToast, Input } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields, ConfirmDialog, ModalShell } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './equipment.module.css';
 
 interface EquipmentItem {
@@ -39,7 +40,8 @@ const INITIAL_EQUIPMENT: EquipmentItem[] = Array.from({ length: 24 }).map((_, i)
 }));
 
 export default function EquipmentPage() {
-  const [fleetList, setFleetList] = useState(INITIAL_EQUIPMENT);
+  const toast = useToast();
+  const [fleetList, setFleetList] = useState<EquipmentItem[]>(INITIAL_EQUIPMENT);
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [isDrawerOpen, setDrawerOpen] = useState(false);
   const [isModalOpen, setModalOpen] = useState(false);
@@ -47,6 +49,155 @@ export default function EquipmentPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'service' | 'fuel' | 'operator'>('overview');
+  const [loading, setLoading] = useState(false);
+
+  // Equipment Form State for Autopick & Clear
+  const [editingEquipment, setEditingEquipment] = useState<EquipmentItem | null>(null);
+  const [equipmentForm, setEquipmentForm] = useState({
+    name: '',
+    serialNumber: '',
+    category: 'Tractors',
+    status: 'Operational',
+    currentHours: 1650,
+    fuelLevel: 80,
+    assignedOperator: 'John Smith',
+    modelYear: 2024,
+  });
+
+  const handleOpenCreateEquipmentModal = () => {
+    setEditingEquipment(null);
+    setEquipmentForm({
+      name: 'John Deere 8R Heavy Duty Tractor',
+      serialNumber: `SN-${Math.floor(100000 + Math.random() * 900000)}`,
+      category: 'Tractors',
+      status: 'Operational',
+      currentHours: 1650,
+      fuelLevel: 85,
+      assignedOperator: 'John Smith (Driver #1)',
+      modelYear: 2024,
+    });
+    setModalOpen(true);
+  };
+
+  const handleOpenEditEquipmentModal = (eq: EquipmentItem) => {
+    setEditingEquipment(eq);
+    setEquipmentForm({
+      name: eq.name,
+      serialNumber: eq.serialNumber,
+      category: eq.category,
+      status: eq.status,
+      currentHours: eq.currentHours,
+      fuelLevel: eq.fuelLevel,
+      assignedOperator: eq.assignedOperator,
+      modelYear: eq.modelYear,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSaveEquipmentSubmit = async () => {
+    if (!equipmentForm.name.trim()) {
+      toast.error('Asset Name is required.');
+      return;
+    }
+
+    if (editingEquipment) {
+      try {
+        if (editingEquipment.id && !editingEquipment.id.startsWith('EQ-')) {
+          await api.patch(`equipment/${editingEquipment.id}`, {
+            name: equipmentForm.name,
+            serialNumber: equipmentForm.serialNumber,
+            type: equipmentForm.category,
+            hoursUsed: Number(equipmentForm.currentHours) || 0,
+            status: equipmentForm.status === 'Operational' ? 'AVAILABLE' : 'MAINTENANCE',
+          });
+        }
+
+        const updatedEq: EquipmentItem = {
+          ...editingEquipment,
+          name: equipmentForm.name,
+          serialNumber: equipmentForm.serialNumber,
+          category: equipmentForm.category,
+          status: equipmentForm.status,
+          currentHours: Number(equipmentForm.currentHours) || 0,
+          fuelLevel: Number(equipmentForm.fuelLevel) || 80,
+          assignedOperator: equipmentForm.assignedOperator,
+          modelYear: Number(equipmentForm.modelYear) || 2024,
+        };
+
+        setFleetList(prev => prev.map(e => (e.id === editingEquipment.id ? updatedEq : e)));
+        if (selectedRow?.id === editingEquipment.id) setSelectedRow(updatedEq);
+        setModalOpen(false);
+        toast.success(`Equipment asset "${updatedEq.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update equipment: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('equipment', {
+          name: equipmentForm.name,
+          serialNumber: equipmentForm.serialNumber,
+          type: equipmentForm.category,
+          hoursUsed: Number(equipmentForm.currentHours) || 0,
+          status: equipmentForm.status === 'Operational' ? 'AVAILABLE' : 'MAINTENANCE',
+        });
+
+        const newEq: EquipmentItem = {
+          id: created?.id || `EQ-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+          name: equipmentForm.name,
+          modelYear: Number(equipmentForm.modelYear) || 2024,
+          serialNumber: equipmentForm.serialNumber,
+          category: equipmentForm.category,
+          status: equipmentForm.status,
+          currentHours: Number(equipmentForm.currentHours) || 1650,
+          fuelLevel: Number(equipmentForm.fuelLevel) || 80,
+          assignedOperator: equipmentForm.assignedOperator,
+          gpsLocation: 'Sector Alpha',
+          lastService: new Date().toISOString().substring(0, 10),
+          insuranceExpiry: '2027-12-01',
+          photoUrl: null,
+        };
+
+        setFleetList(prev => [newEq, ...prev]);
+        setModalOpen(false);
+        toast.success(`Equipment asset "${newEq.name}" registered successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to register equipment: ' + (e.message || 'Error'));
+      }
+    }
+  };
+
+  useEffect(() => {
+    async function loadEquipment() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('equipment');
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (rawList) {
+          const mapped: EquipmentItem[] = rawList.map((eq: any) => ({
+            id: eq.id,
+            name: eq.name || 'Farm Equipment',
+            modelYear: eq.modelYear || 2022,
+            serialNumber: eq.serialNumber || `SN-${eq.id.substring(0, 8)}`,
+            category: eq.category || eq.type || 'Tractors',
+            status: eq.status === 'AVAILABLE' ? 'Operational' : eq.status === 'MAINTENANCE' ? 'Service Due' : 'Operational',
+            currentHours: eq.hoursUsed || eq.currentHours || 1500,
+            fuelLevel: eq.fuelLevel || 80,
+            assignedOperator: eq.assignedOperator || 'Equipment Operator',
+            gpsLocation: eq.gpsLocation || 'Farm Yard',
+            lastService: eq.lastService ? new Date(eq.lastService).toISOString().substring(0, 10) : '2026-05-10',
+            insuranceExpiry: '2027-12-01',
+            photoUrl: eq.photoUrl || null,
+          }));
+          setFleetList(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch equipment failed, displaying client defaults:', e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadEquipment();
+  }, []);
 
   const filteredFleet = fleetList.filter(item => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase());
@@ -127,15 +278,15 @@ export default function EquipmentPage() {
         title="Equipment & Fleet Registry"
         subtitle="Manage machinery telemetry, fuel logs, preventive service schedules, and operator assignments."
         primaryAction={{
-          label: 'Register New Asset',
+          label: 'Add Equipment Asset',
           icon: <Plus size={16} />,
-          onClick: () => setModalOpen(true),
+          onClick: handleOpenCreateEquipmentModal,
         }}
         secondaryActions={[
           {
             label: 'Export Fleet Logs',
             icon: <Download size={16} />,
-            onClick: () => alert('Exporting fleet logs...'),
+            onClick: () => toast.success('Exporting fleet telemetry logs to PDF...'),
           },
         ]}
       />
@@ -177,21 +328,19 @@ export default function EquipmentPage() {
         onClose={() => setDrawerOpen(false)}
         title={selectedRow ? selectedRow.name : 'Asset Detail Profile'}
         footer={
-          <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
+            <button
+              onClick={() => { setDrawerOpen(false); handleOpenEditEquipmentModal(selectedRow); }}
+              style={{ flex: 1, background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Edit Asset Credentials
+            </button>
             <button
               onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
             >
-              <Trash2 size={14} /> Retire Asset
+              Retire Asset
             </button>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
-                Close
-              </button>
-              <button onClick={() => alert('Log Maintenance recorded')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
-                Schedule Service
-              </button>
-            </div>
           </div>
         }
       >
@@ -300,55 +449,97 @@ export default function EquipmentPage() {
         )}
       </DetailDrawer>
 
-      {/* CONTEXT-AWARE SMART CREATE DRAWER */}
-      <CreateDrawer
+      {/* CENTERED EDIT / REGISTER EQUIPMENT ASSET MODAL */}
+      <ModalShell
         isOpen={isModalOpen}
         onClose={() => setModalOpen(false)}
-        title="Register Equipment Asset"
-        subtitle="Add tractors, harvesters, seeders, or irrigation pumps to active fleet tracking."
-        onSubmit={() => {
-          setModalOpen(false);
-          alert('Equipment asset registered with context auto-fill!');
-        }}
-        submitLabel="Register Asset"
+        title={editingEquipment ? `Edit Equipment: ${editingEquipment.name}` : "Register Equipment Asset"}
+        subtitle={editingEquipment ? "Update machine telemetry, serial number, and assigned operator." : "Add tractors, harvesters, seeders, or irrigation pumps to active fleet tracking."}
+        footer={
+          <>
+            <button onClick={() => setModalOpen(false)} className={styles.cancelBtn}>
+              Cancel
+            </button>
+            <button onClick={handleSaveEquipmentSubmit} className={styles.saveBtn}>
+              {editingEquipment ? 'Save Changes' : 'Register Asset'}
+            </button>
+          </>
+        }
       >
-        <ContextChips
-          items={[
-            { label: 'Farm Estate', value: 'Malibu HQ Estate' },
-            { label: 'Fleet Hub', value: 'Central Machinery Shed 1' },
-            { label: 'Registered By', value: 'Timothy K. (Owner)' },
-          ]}
-        />
-
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="eq-name" label="Asset / Machine Name" placeholder="e.g. John Deere 8R Tractor #T-04" />
-          <Input id="eq-op" label="Assigned Heavy Operator" placeholder="e.g. John Smith (Driver #1)" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Asset / Machine Name *</label>
+            <input 
+              type="text" 
+              value={equipmentForm.name} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, name: e.target.value })}
+              placeholder="e.g. John Deere 8R Tractor #T-04"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Serial Number / VIN</label>
+            <input 
+              type="text" 
+              value={equipmentForm.serialNumber} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, serialNumber: e.target.value })}
+              placeholder="e.g. SN-8849201"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Category *</label>
+            <select 
+              value={equipmentForm.category} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, category: e.target.value })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            >
+              <option value="Tractors">Tractors & Heavy Tillage</option>
+              <option value="Harvesters">Combine Harvesters & Pickers</option>
+              <option value="Sprayers">Sprayers & Agrochemical Units</option>
+              <option value="Irrigation Pumps">Irrigation Pumps & Motors</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Operational Status</label>
+            <select 
+              value={equipmentForm.status} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, status: e.target.value })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            >
+              <option value="Operational">Operational</option>
+              <option value="Service Due">Service Due</option>
+              <option value="Repair Needed">Repair Needed</option>
+              <option value="Idle">Idle</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Assigned Operator</label>
+            <input 
+              type="text" 
+              value={equipmentForm.assignedOperator} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, assignedOperator: e.target.value })}
+              placeholder="e.g. John Smith (Driver #1)"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Engine Hours (hrs)</label>
+            <input 
+              type="number" 
+              value={equipmentForm.currentHours} 
+              onChange={e => setEquipmentForm({ ...equipmentForm, currentHours: parseFloat(e.target.value) || 0 })}
+              placeholder="1650"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
-
-        <SmartSelect
-          id="eq-cat-select"
-          label="Equipment Category"
-          value="Tractors"
-          onChange={() => {}}
-          options={[
-            { value: 'Tractors', label: 'Tractors & Heavy Tillage', metaText: 'Diesel 240 HP' },
-            { value: 'Harvesters', label: 'Combine Harvesters & Pickers', metaText: 'Grain header' },
-            { value: 'Implements', label: 'Ploughs, Disc Harrows & Seeders', metaText: '3-Point Hitch' },
-            { value: 'Irrigation', label: 'Mobile Pumps & Hose Reels', metaText: '42 kWh Engine' },
-          ]}
-        />
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <AutoField label="Initial Engine Hours" value="1,650 hrs" highlight />
-          <AutoField label="Service Interval Target" value="Every 250 Engine Hours" />
-        </div>
-
-        <AdvancedFields title="Serial Number, Fuel Capacity & Overrides">
-          <Input id="eq-serial" label="Serial Number / VIN" placeholder="e.g. SN-8849201" />
-          <Input id="eq-year" label="Model Manufacture Year" placeholder="2024" />
-          <Input id="eq-fuel" label="Fuel Tank Capacity (Liters)" placeholder="350 Liters" />
-        </AdvancedFields>
-      </CreateDrawer>
+      </ModalShell>
 
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
@@ -357,7 +548,7 @@ export default function EquipmentPage() {
           if (selectedRow) {
             setFleetList(prev => prev.filter(f => f.id !== selectedRow.id));
             setDrawerOpen(false);
-            alert(`Asset ${selectedRow.name} retired.`);
+            toast.success(`Asset ${selectedRow.name} retired.`);
           }
         }}
         title="Retire Equipment Asset?"

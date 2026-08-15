@@ -1,79 +1,280 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Download, Plus, Package, AlertCircle, TrendingUp, Archive, Truck, Clock, RefreshCw, FileText, CheckCircle2, Trash2, Edit3, ArrowRight } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input } from '@farmerp/ui';
-import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields } from '../../components/page';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, Card, Input, useToast } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ModalShell, ConfirmDialog, CreateDrawer, ContextChips, SmartSelect, AutoField, AdvancedFields } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './inventory.module.css';
 
-const generateInventoryData = () => {
-  const categories = ['Seeds', 'Fertilizers', 'Chemicals', 'Animal Feed', 'Vet Medicines', 'Fuel', 'Spare Parts'];
-  const statuses = ['In Stock', 'Low Stock', 'Out of Stock'];
-  const locations = ['Warehouse A', 'Warehouse B', 'Cold Store 1', 'Main Silo'];
+interface InventoryItem {
+  id: string;
+  name: string;
+  category: 'Seeds' | 'Fertilizers' | 'Chemicals' | 'Animal Feed' | 'Spare Parts';
+  qty: number;
+  unit: string;
+  reorderLevel: number;
+  cost: string;
+  location: string;
+  supplier: string;
+  batch: string;
+  expiry: string;
+  status: 'In Stock' | 'Low Stock' | 'Out of Stock';
+  lastUpdated: string;
+  linkedFields: string[];
+}
 
-  return Array.from({ length: 30 }, (_, i) => ({
-    id: `INV-${1000 + i}`,
-    name: i % 2 === 0 ? `NPK Fertilizer 17-17-17 Grade-${i + 1}` : `Hybrid Seed Variant #${i + 10}`,
-    category: categories[i % categories.length],
-    qty: (i + 1) * 25,
-    unit: 'kg',
+const mockInventory: InventoryItem[] = [
+  {
+    id: 'INV-001',
+    name: 'CAN 26% Nitrogen Fertilizer',
+    category: 'Fertilizers',
+    qty: 120,
+    unit: 'Bags (50kg)',
     reorderLevel: 50,
-    cost: (15.5 + i * 2.5).toFixed(2),
-    location: locations[i % locations.length],
-    status: i % 5 === 0 ? 'Low Stock' : i % 8 === 0 ? 'Out of Stock' : 'In Stock',
-    supplier: `AgriSupplies Ltd #${(i % 4) + 1}`,
-    batch: `BTH-${8800 + i}`,
-    expiry: '2027-12-31',
-    linkedFields: ['North Field Alpha', 'East Valley Orchard'],
-    lastUpdated: '2 hours ago',
-  }));
-};
-
-const mockInventory = generateInventoryData();
+    cost: '24.50',
+    location: 'Store A - Bay 4',
+    supplier: 'AgriSupplies Ltd',
+    batch: 'BATCH-2026-CAN-01',
+    expiry: '2028-06-30',
+    status: 'In Stock',
+    lastUpdated: '2026-08-01 09:15',
+    linkedFields: ['North Field Alpha', 'East Orchard Beta'],
+  },
+  {
+    id: 'INV-002',
+    name: 'Pioneer H-32 Hybrid Seed Maize',
+    category: 'Seeds',
+    qty: 35,
+    unit: 'Bags (25kg)',
+    reorderLevel: 40,
+    cost: '48.00',
+    location: 'Seed Vault 1',
+    supplier: 'Kenya Seed Co',
+    batch: 'BATCH-2026-SEED-99',
+    expiry: '2027-03-15',
+    status: 'Low Stock',
+    lastUpdated: '2026-07-28 14:20',
+    linkedFields: ['North Field Alpha'],
+  },
+  {
+    id: 'INV-003',
+    name: 'Emamectin Benzoate Insecticide',
+    category: 'Chemicals',
+    qty: 8,
+    unit: 'Liters',
+    reorderLevel: 15,
+    cost: '32.00',
+    location: 'Chem Store B',
+    supplier: 'ChemCorp Enterprise',
+    batch: 'BATCH-2026-CHEM-44',
+    expiry: '2027-09-20',
+    status: 'Low Stock',
+    lastUpdated: '2026-07-30 11:05',
+    linkedFields: ['North Field Alpha'],
+  },
+];
 
 export default function InventoryPage() {
-  const [items, setItems] = useState(mockInventory);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const toast = useToast();
+  const [items, setItems] = useState<InventoryItem[]>(mockInventory);
+  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [isDrawerOpen, setDrawerOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isStockMovementOpen, setIsStockMovementOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [drawerTab, setDrawerTab] = useState<'overview' | 'movement' | 'supplier' | 'usage'>('overview');
-
-  const filteredItems = items.filter(item => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCat = categoryFilter === 'All' || item.category === categoryFilter;
-    return matchesSearch && matchesCat;
+  // Inventory Form State for Autopick & Clear
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [inventoryForm, setInventoryForm] = useState<{
+    name: string;
+    category: 'Seeds' | 'Fertilizers' | 'Chemicals' | 'Animal Feed' | 'Spare Parts';
+    qty: number;
+    unit: string;
+    cost: string;
+    location: string;
+    status: 'In Stock' | 'Low Stock' | 'Out of Stock';
+    supplier: string;
+  }>({
+    name: '',
+    category: 'Fertilizers',
+    qty: 100,
+    unit: 'Bags',
+    cost: '24.50',
+    location: 'Central Warehouse Store A',
+    status: 'In Stock',
+    supplier: 'Kenya Seed Co Ltd',
   });
 
-  const handleViewDetails = (item: any) => {
+  const handleOpenCreateInventoryModal = () => {
+    setEditingItem(null);
+    setInventoryForm({
+      name: '',
+      category: 'Fertilizers',
+      qty: 100,
+      unit: 'Bags',
+      cost: '24.50',
+      location: 'Central Warehouse Store A',
+      status: 'In Stock',
+      supplier: 'Kenya Seed Co Ltd',
+    });
+    setIsAddOpen(true);
+  };
+
+  const handleOpenEditInventoryModal = (item: InventoryItem) => {
+    setEditingItem(item);
+    setInventoryForm({
+      name: item.name,
+      category: item.category,
+      qty: item.qty,
+      unit: item.unit,
+      cost: item.cost,
+      location: item.location,
+      status: item.status,
+      supplier: item.supplier,
+    });
+    setIsAddOpen(true);
+  };
+
+  const handleSaveInventorySubmit = async () => {
+    if (!inventoryForm.name.trim()) {
+      toast.error('Product Name is required.');
+      return;
+    }
+
+    if (editingItem) {
+      try {
+        if (editingItem.id && !editingItem.id.startsWith('INV-')) {
+          await api.patch(`inventory/${editingItem.id}`, {
+            name: inventoryForm.name,
+            category: inventoryForm.category,
+            quantity: Number(inventoryForm.qty) || 0,
+            unitCost: Number(inventoryForm.cost) || 0,
+            location: inventoryForm.location,
+          });
+        }
+
+        const updatedItem: InventoryItem = {
+          ...editingItem,
+          name: inventoryForm.name,
+          category: inventoryForm.category,
+          qty: Number(inventoryForm.qty) || 0,
+          unit: inventoryForm.unit,
+          cost: inventoryForm.cost,
+          location: inventoryForm.location,
+          status: inventoryForm.status,
+          supplier: inventoryForm.supplier,
+        };
+
+        setItems(prev => prev.map(i => (i.id === editingItem.id ? updatedItem : i)));
+        if (selectedItem?.id === editingItem.id) setSelectedItem(updatedItem);
+        setIsAddOpen(false);
+        toast.success(`Inventory stock "${updatedItem.name}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update inventory stock: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('inventory', {
+          name: inventoryForm.name,
+          category: inventoryForm.category,
+          quantity: Number(inventoryForm.qty) || 0,
+          unitCost: Number(inventoryForm.cost) || 0,
+          location: inventoryForm.location,
+        });
+
+        const newItem: InventoryItem = {
+          id: created?.id || `INV-${Math.floor(100 + Math.random() * 900)}`,
+          name: inventoryForm.name,
+          category: inventoryForm.category,
+          qty: Number(inventoryForm.qty) || 0,
+          reorderLevel: 20,
+          unit: inventoryForm.unit,
+          cost: inventoryForm.cost,
+          location: inventoryForm.location,
+          batch: `BATCH-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+          expiry: '2027-12-31',
+          supplier: inventoryForm.supplier,
+          status: inventoryForm.status,
+          lastUpdated: new Date().toISOString().substring(0, 10),
+          linkedFields: ['North Field Alpha', 'East Valley Beta'],
+        };
+
+        setItems(prev => [newItem, ...prev]);
+        setIsAddOpen(false);
+        toast.success(`Inventory item "${newItem.name}" registered successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to register inventory item: ' + (e.message || 'Error'));
+      }
+    }
+  };
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'movements' | 'suppliers' | 'fields'>('overview');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    async function loadInventory() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('inventory');
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (rawList) {
+          const mapped: InventoryItem[] = rawList.map((inv: any) => ({
+            id: inv.id,
+            name: inv.name || 'Inventory Item',
+            category: (inv.category || 'Fertilizers') as any,
+            qty: inv.quantity || inv.qty || 0,
+            unit: inv.unit || 'Units',
+            reorderLevel: inv.minThreshold || inv.reorderLevel || 20,
+            cost: (inv.unitCost || inv.cost || 0).toString(),
+            location: inv.location || 'Main Warehouse',
+            supplier: inv.supplier || 'AgriSupplies Ltd',
+            batch: inv.batch || `BATCH-${inv.id.substring(0, 6)}`,
+            expiry: inv.expiry || '2028-06-30',
+            status: (inv.quantity || 0) <= (inv.minThreshold || 20) ? 'Low Stock' : 'In Stock',
+            lastUpdated: 'Today',
+            linkedFields: inv.linkedFields || [],
+          }));
+          setItems(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch inventory failed, displaying client defaults:', e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadInventory();
+  }, []);
+
+  const filteredItems = items.filter(i => {
+    const matchesSearch = i.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          i.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          i.supplier.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = categoryFilter === 'All' || i.category === categoryFilter;
+    return matchesSearch && matchesCategory;
+  });
+
+  const handleViewDetails = (item: InventoryItem) => {
     setSelectedItem(item);
     setDrawerOpen(true);
-    setDrawerTab('overview');
   };
 
   const columns: any[] = [
-    { id: 'id', label: 'SKU/ID', accessor: (item: any) => item.id, sortable: true },
+    { id: 'id', label: 'SKU / ID', accessor: (item: any) => item.id, sortable: true },
     { id: 'name', label: 'Product Name', accessor: (item: any) => item.name, sortable: true },
     { id: 'category', label: 'Category', accessor: (item: any) => item.category, sortable: true },
-    { id: 'qty', label: 'In Stock', accessor: (item: any) => `${item.qty} ${item.unit}`, sortable: true },
+    { id: 'qty', label: 'Stock Level', accessor: (item: any) => `${item.qty} ${item.unit}`, sortable: true },
     { id: 'cost', label: 'Unit Cost', accessor: (item: any) => `$${item.cost}`, sortable: true },
-    { id: 'location', label: 'Location', accessor: (item: any) => item.location },
-    {
-      id: 'status',
-      label: 'Status',
-      accessor: (item: any) => item.status,
-      render: (val: string) => (
-        <StatusBadge status={val === 'In Stock' ? 'success' : val === 'Low Stock' ? 'warning' : 'danger'} label={val} />
-      ),
-    },
+    { id: 'location', label: 'Storage Location', accessor: (item: any) => item.location },
+    { id: 'status', label: 'Status', accessor: (item: any) => item.status, render: (val: string) => (
+      <StatusBadge status={val === 'In Stock' ? 'success' : val === 'Low Stock' ? 'warning' : 'danger'} label={val} />
+    )},
   ];
 
   const mainTabs = [
     {
       id: 'all',
-      label: 'All Inventory Stock',
+      label: 'All Active Inventory Stock',
       icon: <Package size={16} />,
       badge: filteredItems.length,
       content: (
@@ -92,11 +293,11 @@ export default function InventoryPage() {
       id: 'reorder',
       label: 'Low Stock & Reorder Alerts',
       icon: <AlertCircle size={16} />,
-      badge: items.filter(i => i.status === 'Low Stock' || i.status === 'Out of Stock').length,
+      badge: filteredItems.filter(i => i.status === 'Low Stock' || i.status === 'Out of Stock').length,
       content: (
         <DataTable
           columns={columns}
-          data={items.filter(i => i.status === 'Low Stock' || i.status === 'Out of Stock')}
+          data={filteredItems.filter(i => i.status === 'Low Stock' || i.status === 'Out of Stock')}
           searchable={false}
           onViewDetails={handleViewDetails}
           pageSize={10}
@@ -130,15 +331,15 @@ export default function InventoryPage() {
         title="Inventory & Inputs Store"
         subtitle="Manage farm input stock levels, chemical reorders, batch numbers, and field consumption."
         primaryAction={{
-          label: 'Add New Item',
+          label: 'Add Inventory Item',
           icon: <Plus size={16} />,
-          onClick: () => setModalOpen(true),
+          onClick: handleOpenCreateInventoryModal,
         }}
         secondaryActions={[
           {
             label: 'Export Inventory CSV',
             icon: <Download size={16} />,
-            onClick: () => alert('Exporting Inventory CSV...'),
+            onClick: () => toast.success('Exporting store inventory database to CSV...'),
           },
         ]}
       />
@@ -178,22 +379,30 @@ export default function InventoryPage() {
 
       {/* RICH STRUCTURED DETAIL DRAWER */}
       <DetailDrawer
-        isOpen={drawerOpen}
+        isOpen={isDrawerOpen}
         onClose={() => setDrawerOpen(false)}
         title={selectedItem ? selectedItem.name : 'Item Detail Profile'}
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <button
-              onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Trash2 size={14} /> Archive Item
-            </button>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                onClick={() => { if (selectedItem) { setDrawerOpen(false); handleOpenEditInventoryModal(selectedItem); } }}
+                style={{ background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}
+              >
+                Edit Item
+              </button>
+              <button
+                onClick={() => setDeleteConfirmOpen(true)}
+                style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '8px 14px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <Trash2 size={14} /> Archive
+              </button>
+            </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button onClick={() => setDrawerOpen(false)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Order Placed')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setDrawerOpen(false); toast.success(`Reorder purchase request initiated for ${selectedItem?.name}!`); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Create Reorder
               </button>
             </div>
@@ -234,7 +443,7 @@ export default function InventoryPage() {
 
             {/* Sub-Tabs Selector */}
             <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
-              {(['overview', 'movement', 'supplier', 'usage'] as const).map(tab => (
+              {(['overview', 'movements', 'suppliers', 'fields'] as const).map(tab => (
                 <button
                   key={tab}
                   onClick={() => setDrawerTab(tab)}
@@ -277,7 +486,7 @@ export default function InventoryPage() {
               </div>
             )}
 
-            {drawerTab === 'movement' && (
+            {drawerTab === 'movements' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>RECENT STOCK MOVEMENT TIMELINE</span>
                 {[
@@ -296,7 +505,7 @@ export default function InventoryPage() {
               </div>
             )}
 
-            {drawerTab === 'supplier' && (
+            {drawerTab === 'suppliers' && (
               <div style={{ background: 'var(--bg-base)', padding: '1rem', borderRadius: '10px', border: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
                 <strong style={{ color: 'var(--text-primary)', display: 'block', marginBottom: '4px' }}>{selectedItem.supplier}</strong>
                 <p style={{ margin: '0 0 8px 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Contract KE-8842 • Preferred Vendor Tier 1</p>
@@ -306,7 +515,7 @@ export default function InventoryPage() {
               </div>
             )}
 
-            {drawerTab === 'usage' && (
+            {drawerTab === 'fields' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>LINKED FIELD & CROP ENTITIES</span>
                 {selectedItem.linkedFields.map((f: string, idx: number) => (
@@ -321,55 +530,95 @@ export default function InventoryPage() {
         )}
       </DetailDrawer>
 
-      {/* CONTEXT-AWARE SMART CREATE DRAWER */}
-      <CreateDrawer
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Add Inventory Item"
-        subtitle="Register new farm inputs, seeds, fertilizers, or equipment spare parts into active stock."
-        onSubmit={() => {
-          setModalOpen(false);
-          alert('Item registered with context auto-fill!');
-        }}
-        submitLabel="Register Stock"
+      {/* CENTERED EDIT / REGISTER INVENTORY ITEM MODAL */}
+      <ModalShell
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        title={editingItem ? `Edit Inventory: ${editingItem.name}` : "Add Inventory Item"}
+        subtitle={editingItem ? "Update quantity, unit cost, supplier, and warehouse location." : "Register new farm inputs, seeds, fertilizers, or equipment spare parts."}
+        footer={
+          <>
+            <button onClick={() => setIsAddOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button onClick={handleSaveInventorySubmit} style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+              {editingItem ? 'Save Changes' : 'Register Stock'}
+            </button>
+          </>
+        }
       >
-        <ContextChips
-          items={[
-            { label: 'Farm Estate', value: 'Malibu HQ Estate' },
-            { label: 'Storage', value: 'Central Silo A' },
-            { label: 'Registered By', value: 'Timothy K. (Owner)' },
-          ]}
-        />
-
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="inv-name" label="Product Name" placeholder="e.g. Urea 46% Nitrogen" />
-          <Input id="inv-qty" label="Initial Stock Quantity" placeholder="e.g. 100 bags" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Product Name *</label>
+            <input 
+              type="text" 
+              value={inventoryForm.name} 
+              onChange={e => setInventoryForm({ ...inventoryForm, name: e.target.value })}
+              placeholder="e.g. Urea 46% Nitrogen"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Category *</label>
+            <select 
+              value={inventoryForm.category} 
+              onChange={e => setInventoryForm({ ...inventoryForm, category: e.target.value as any })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            >
+              <option value="Fertilizers">Fertilizers & Soil Amendments</option>
+              <option value="Seeds">Certified Seeds & Hybrids</option>
+              <option value="Chemicals">Agrochemicals & Pesticides</option>
+              <option value="Animal Feed">Animal Feed & Supplements</option>
+              <option value="Spare Parts">Tractor & Machinery Spares</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Stock Quantity *</label>
+            <input 
+              type="number" 
+              value={inventoryForm.qty} 
+              onChange={e => setInventoryForm({ ...inventoryForm, qty: parseFloat(e.target.value) || 0 })}
+              placeholder="100"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Unit of Measure</label>
+            <input 
+              type="text" 
+              value={inventoryForm.unit} 
+              onChange={e => setInventoryForm({ ...inventoryForm, unit: e.target.value })}
+              placeholder="Bags / Liters / kg"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Unit Cost ($)</label>
+            <input 
+              type="text" 
+              value={inventoryForm.cost} 
+              onChange={e => setInventoryForm({ ...inventoryForm, cost: e.target.value })}
+              placeholder="24.50"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Storage Warehouse Location</label>
+            <input 
+              type="text" 
+              value={inventoryForm.location} 
+              onChange={e => setInventoryForm({ ...inventoryForm, location: e.target.value })}
+              placeholder="e.g. Central Warehouse Store A"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
-
-        <SmartSelect
-          id="inv-cat-select"
-          label="Inventory Category"
-          value="Fertilizer"
-          onChange={() => {}}
-          options={[
-            { value: 'Fertilizer', label: 'Fertilizers & Soil Amendments', metaText: 'High demand season' },
-            { value: 'Seeds', label: 'Certified Seeds & Hybrids', metaText: 'Germination 98%' },
-            { value: 'Crop Protection', label: 'Agrochemicals & Pesticides', metaText: 'Hazardous store' },
-            { value: 'Spare Parts', label: 'Tractor & Machinery Spares', metaText: 'Fleet maintenance' },
-          ]}
-        />
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <AutoField label="Default Unit Cost" value="$24.50 / bag" highlight />
-          <AutoField label="Storage Facility" value="Central Warehouse Store A" />
-        </div>
-
-        <AdvancedFields title="Batch Number, Expiry & Overrides">
-          <Input id="inv-sku" label="Batch / Lot Number" placeholder="e.g. BATCH-2026-9021" />
-          <Input id="inv-supplier" label="Primary Supplier Contract" placeholder="e.g. Kenya Seed Co Ltd" />
-          <Input id="inv-exp" label="Expiry Date" placeholder="2027-12-31" />
-        </AdvancedFields>
-      </CreateDrawer>
+      </ModalShell>
 
       {/* CONFIRM DELETE DIALOG */}
       <ConfirmDialog
@@ -379,7 +628,7 @@ export default function InventoryPage() {
           if (selectedItem) {
             setItems(prev => prev.filter(i => i.id !== selectedItem.id));
             setDrawerOpen(false);
-            alert(`Item ${selectedItem.name} archived.`);
+            toast.success(`Item ${selectedItem.name} archived.`);
           }
         }}
         title="Archive Inventory Item?"

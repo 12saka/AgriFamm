@@ -15,20 +15,39 @@ const mockFarms: Farm[] = [
   { id: '1', name: 'Malibu Farm', location: 'California, US', status: 'active' },
   { id: '2', name: 'Nakuru Highlands', location: 'Rift Valley, KE', status: 'active' },
   { id: '3', name: 'Kericho Tea Estate', location: 'Kericho, KE', status: 'maintenance' },
-  { id: '4', name: 'Naivasha Flowers', location: 'Naivasha, KE', status: 'active' },
 ];
 
 export const FarmSwitcher: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFarmId, setActiveFarmId] = useState('1');
+  const [activeFarmId, setActiveFarmId] = useState('0');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [customFarm, setCustomFarm] = useState<Farm | null>(null);
+
+  const loadFarmState = () => {
+    if (typeof window !== 'undefined') {
+      const savedName = localStorage.getItem('agrifamm_farm_name');
+      const savedLoc = localStorage.getItem('agrifamm_location') || 'Rift Valley, KE';
+      const savedId = localStorage.getItem('agrifamm_farm_id') || '0';
+      if (savedName) {
+        setCustomFarm({
+          id: savedId,
+          name: savedName,
+          location: savedLoc,
+          status: 'active',
+        });
+        setActiveFarmId(savedId);
+      } else {
+        const savedActiveId = localStorage.getItem('agrifamm_active_farm_id');
+        if (savedActiveId) setActiveFarmId(savedActiveId);
+      }
+    }
+  };
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedId = localStorage.getItem('agrifamm_active_farm_id');
-      if (savedId) setActiveFarmId(savedId);
-    }
+    loadFarmState();
+    window.addEventListener('agrifamm_profile_updated', loadFarmState);
+    window.addEventListener('agrifamm_farm_changed', loadFarmState);
 
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -36,7 +55,11 @@ export const FarmSwitcher: React.FC = () => {
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('agrifamm_profile_updated', loadFarmState);
+      window.removeEventListener('agrifamm_farm_changed', loadFarmState);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   const handleSelectFarm = (farm: Farm) => {
@@ -47,11 +70,13 @@ export const FarmSwitcher: React.FC = () => {
       localStorage.setItem('agrifamm_farm_name', farm.name);
       localStorage.setItem('agrifamm_location', farm.location);
       window.dispatchEvent(new CustomEvent('agrifamm_farm_changed', { detail: farm }));
+      window.dispatchEvent(new CustomEvent('agrifamm_profile_updated'));
     }
   };
 
-  const activeFarm = mockFarms.find(f => f.id === activeFarmId);
-  const filteredFarms = mockFarms.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()));
+  const allFarms = customFarm ? [customFarm, ...mockFarms.filter(f => f.name !== customFarm.name)] : mockFarms;
+  const activeFarm = allFarms.find(f => f.id === activeFarmId) || allFarms[0];
+  const filteredFarms = allFarms.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <div className={styles.container} ref={dropdownRef}>

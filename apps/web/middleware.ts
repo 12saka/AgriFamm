@@ -3,9 +3,14 @@ import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const token = request.cookies.get('farmerp_token')?.value;
-  const { pathname } = request.nextUrl;
+  const onboardedCookie = request.cookies.get('agrifamm_onboarded')?.value;
+  // If cookie is not explicitly set to 'false', default to true for existing sessions without cookie
+  const isOnboarded = onboardedCookie !== 'false';
+
+  const { pathname, search } = request.nextUrl;
 
   // Paths that require authentication
+  const isWizardPath = pathname === '/register/wizard';
   const isProtectedPath = pathname.startsWith('/dashboard') || 
                           pathname.startsWith('/agricopilot') ||
                           pathname.startsWith('/farms') ||
@@ -25,21 +30,24 @@ export function middleware(request: NextRequest) {
                           pathname.startsWith('/alerts') ||
                           pathname.startsWith('/settings') ||
                           pathname.startsWith('/profile') ||
-                          pathname.startsWith('/register/wizard');
+                          isWizardPath;
 
-  // Paths that should not be accessed if logged in
+  // Paths accessible only to guests
   const isAuthPath = pathname === '/login' || pathname === '/register' || pathname === '/forgot-password';
 
+  // 1. Unauthenticated users accessing protected routes -> Redirect to Login
   if (!token && isProtectedPath) {
-    // Redirect to login page
     const loginUrl = new URL('/login', request.url);
+    if (pathname !== '/dashboard') {
+      loginUrl.searchParams.set('redirect', pathname + search);
+    }
     return NextResponse.redirect(loginUrl);
   }
 
-  if (token && isAuthPath) {
-    // Redirect to dashboard page
-    const dashboardUrl = new URL('/dashboard', request.url);
-    return NextResponse.redirect(dashboardUrl);
+  // 2. Authenticated users accessing dashboard routes without completing onboarding -> Force Wizard
+  if (token && isProtectedPath && !isWizardPath && !isOnboarded) {
+    const wizardUrl = new URL('/register/wizard', request.url);
+    return NextResponse.redirect(wizardUrl);
   }
 
   return NextResponse.next();
@@ -48,7 +56,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Match all request paths except for the ones starting with:
+     * Match all request paths except:
      * - api (API routes)
      * - _next/static (static files)
      * - _next/image (image optimization files)

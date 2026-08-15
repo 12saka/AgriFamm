@@ -12,6 +12,11 @@ export class FarmsController {
     return this.farmsService.create(req.user.id, body);
   }
 
+  @Post('onboard')
+  onboard(@Request() req: any, @Body() body: any) {
+    return this.farmsService.onboardFarm(req.user.id, body);
+  }
+
   @Get()
   findAll(@Request() req: any) {
     return this.farmsService.findAll(req.user.id);

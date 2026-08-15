@@ -1,18 +1,163 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { CheckSquare, Clock, Calendar as CalendarIcon, AlertCircle, ListTodo, Layers, User, Plus, Download, Trash2, CheckCircle2, MapPin, MessageSquare, Paperclip } from 'lucide-react';
-import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input } from '@farmerp/ui';
-import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog } from '../../components/page';
+import { KPICard, TabWorkspace, DataTable, DetailDrawer, StatusBadge, ModalForm, Input, useToast } from '@farmerp/ui';
+import { PageHeader, KpiGrid, PageToolbar, DataStateWrapper, ConfirmDialog, ModalShell } from '../../components/page';
+import { api } from '../../services/api';
 import styles from './tasks.module.css';
 
 export default function TasksPage() {
+  const toast = useToast();
+  const [tasksList, setTasksList] = useState<any[]>([]);
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [isNewTaskModalOpen, setIsNewTaskModalOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'checklist' | 'comments' | 'history'>('overview');
+  const [loading, setLoading] = useState(false);
+  // Task Form State for Autopick & Clear
+  const [editingTask, setEditingTask] = useState<any | null>(null);
+  const [taskForm, setTaskForm] = useState({
+    title: '',
+    category: 'Crops',
+    priority: 'High',
+    assignedTo: 'Timothy Kiprop',
+    fieldSector: 'North Field Sector A',
+    dueDate: new Date().toISOString().substring(0, 10),
+    status: 'In Progress',
+    notes: 'Ensure protective equipment is worn.',
+  });
+
+  const handleOpenCreateTaskModal = () => {
+    setEditingTask(null);
+    setTaskForm({
+      title: '',
+      category: 'Crops',
+      priority: 'High',
+      assignedTo: 'Timothy Kiprop',
+      fieldSector: 'North Field Sector A',
+      dueDate: new Date().toISOString().substring(0, 10),
+      status: 'In Progress',
+      notes: 'Ensure protective equipment is worn.',
+    });
+    setIsNewTaskModalOpen(true);
+  };
+
+  const handleOpenEditTaskModal = (task: any) => {
+    setEditingTask(task);
+    setTaskForm({
+      title: task.title,
+      category: task.category,
+      priority: task.priority,
+      assignedTo: task.assignedTo,
+      fieldSector: task.fieldSector,
+      dueDate: task.dueDate,
+      status: task.status,
+      notes: task.notes || 'Ensure protective equipment is worn.',
+    });
+    setIsNewTaskModalOpen(true);
+  };
+
+  const handleSaveTaskSubmit = async () => {
+    if (!taskForm.title.trim()) {
+      toast.error('Task Title is required.');
+      return;
+    }
+
+    if (editingTask) {
+      try {
+        if (editingTask.id && !editingTask.id.startsWith('TSK-')) {
+          await api.patch(`tasks/${editingTask.id}`, {
+            title: taskForm.title,
+            category: taskForm.category,
+            priority: taskForm.priority,
+            dueDate: taskForm.dueDate,
+            status: taskForm.status,
+          });
+        }
+
+        const updatedTask = {
+          ...editingTask,
+          title: taskForm.title,
+          category: taskForm.category,
+          priority: taskForm.priority,
+          assignedTo: taskForm.assignedTo,
+          fieldSector: taskForm.fieldSector,
+          dueDate: taskForm.dueDate,
+          status: taskForm.status,
+          notes: taskForm.notes,
+        };
+
+        setTasksList(prev => prev.map(t => (t.id === editingTask.id ? updatedTask : t)));
+        if (selectedTask?.id === editingTask.id) setSelectedTask(updatedTask);
+        setIsNewTaskModalOpen(false);
+        toast.success(`Task "${updatedTask.title}" updated successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to update task: ' + (e.message || 'Error'));
+      }
+    } else {
+      try {
+        const created: any = await api.post('tasks', {
+          title: taskForm.title,
+          category: taskForm.category,
+          priority: taskForm.priority,
+          dueDate: taskForm.dueDate,
+          status: taskForm.status,
+        });
+
+        const newTask = {
+          id: created?.id || `TSK-${Math.floor(1000 + Math.random() * 9000)}`,
+          title: taskForm.title,
+          category: taskForm.category,
+          priority: taskForm.priority,
+          assignedTo: taskForm.assignedTo,
+          fieldSector: taskForm.fieldSector,
+          dueDate: taskForm.dueDate,
+          recurring: 'No',
+          status: taskForm.status,
+          notes: taskForm.notes,
+        };
+
+        setTasksList(prev => [newTask, ...prev]);
+        setIsNewTaskModalOpen(false);
+        toast.success(`Task "${newTask.title}" created successfully!`);
+      } catch (e: any) {
+        toast.error('Failed to create task: ' + (e.message || 'Error'));
+      }
+    }
+  };
+
+  useEffect(() => {
+    async function loadTasks() {
+      setLoading(true);
+      try {
+        const res: any = await api.get('tasks');
+        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : null;
+        if (list) {
+          const mapped = list.map((t: any) => ({
+            id: t.id,
+            title: t.title || 'Operational Task',
+            category: t.category || 'Crops',
+            priority: t.priority || 'Medium',
+            assignedTo: t.assignedTo?.name || t.assignedTo || 'Worker',
+            fieldSector: t.fieldSector || 'Farm Field Sector',
+            dueDate: t.dueDate ? new Date(t.dueDate).toISOString().substring(0, 10) : '2026-08-15',
+            recurring: t.recurring ? 'Yes' : 'No',
+            status: t.status || 'In Progress',
+            notes: t.notes || 'Operational notes.',
+          }));
+          setTasksList(mapped);
+        }
+      } catch (e) {
+        console.warn('Backend fetch tasks failed, using client defaults:', e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadTasks();
+  }, []);
 
   const taskData = Array.from({ length: 25 }).map((_, i) => {
     const categories = ['Crops', 'Livestock', 'Equipment', 'Admin'];
@@ -32,7 +177,8 @@ export default function TasksPage() {
     };
   });
 
-  const filteredTasks = taskData.filter(t => {
+  const activeTaskData = tasksList.length > 0 ? tasksList : taskData;
+  const filteredTasks = activeTaskData.filter(t => {
     const matchesSearch = t.title.toLowerCase().includes(searchQuery.toLowerCase()) || t.id.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesPrio = priorityFilter === 'All' || t.priority === priorityFilter;
     return matchesSearch && matchesPrio;
@@ -117,15 +263,15 @@ export default function TasksPage() {
         title="Tasks & Calendar Schedule"
         subtitle="Operational task assignments, field work schedule, and priority activity tracking."
         primaryAction={{
-          label: 'Create Task',
+          label: 'Create New Task',
           icon: <Plus size={16} />,
-          onClick: () => setIsNewTaskModalOpen(true),
+          onClick: handleOpenCreateTaskModal,
         }}
         secondaryActions={[
           {
             label: 'Export Calendar Report',
             icon: <Download size={16} />,
-            onClick: () => alert('Exporting task calendar...'),
+            onClick: () => toast.success('Exporting task calendar schedule to iCal / PDF...'),
           },
         ]}
       />
@@ -167,17 +313,25 @@ export default function TasksPage() {
         title={selectedTask ? `Task ${selectedTask.id}` : 'Task Workspace'}
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <button
-              onClick={() => setDeleteConfirmOpen(true)}
-              style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              <Trash2 size={14} /> Delete Task
-            </button>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '1rem' }}>
+              <button
+                onClick={() => { setSelectedTask(null); handleOpenEditTaskModal(selectedTask); }}
+                style={{ flex: 1, background: 'var(--color-primary)', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Edit Task Credentials
+              </button>
+              <button
+                onClick={() => setDeleteConfirmOpen(true)}
+                style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#EF4444', border: 'none', padding: '8px 14px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Delete
+              </button>
+            </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button onClick={() => setSelectedTask(null)} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer', fontSize: '0.8rem' }}>
                 Close
               </button>
-              <button onClick={() => alert('Task Marked Complete')} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
+              <button onClick={() => { setSelectedTask(null); toast.success('Task marked as completed!'); }} style={{ padding: '6px 14px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}>
                 Mark Complete
               </button>
             </div>
@@ -264,26 +418,95 @@ export default function TasksPage() {
         )}
       </DetailDrawer>
 
-      {/* CREATE MODAL */}
-      <ModalForm
+      {/* CENTERED EDIT / CREATE TASK MODAL */}
+      <ModalShell
         isOpen={isNewTaskModalOpen}
         onClose={() => setIsNewTaskModalOpen(false)}
-        title="Create Operational Task"
-        onSubmit={() => {
-          setIsNewTaskModalOpen(false);
-          alert('Task created!');
-        }}
-        submitLabel="Create Task"
+        title={editingTask ? `Edit Task: ${editingTask.id}` : "Create Operational Task"}
+        subtitle={editingTask ? "Update priority, assigned worker, and field sector." : "Assign field activities to workforce personnel."}
+        footer={
+          <>
+            <button onClick={() => setIsNewTaskModalOpen(false)} style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              Cancel
+            </button>
+            <button onClick={handleSaveTaskSubmit} style={{ padding: '8px 18px', borderRadius: '8px', background: 'var(--color-primary)', color: 'white', border: 'none', fontWeight: 700, cursor: 'pointer' }}>
+              {editingTask ? 'Save Changes' : 'Create Task'}
+            </button>
+          </>
+        }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-          <Input id="tsk-title" label="Task Title" placeholder="e.g. Fertilizer application" />
-          <Input id="tsk-cat" label="Category" placeholder="Crops / Livestock / Equipment" />
-          <Input id="tsk-worker" label="Assigned Worker" placeholder="Select Worker" />
-          <Input id="tsk-due" label="Due Date" placeholder="2026-08-15" />
-          <Input id="tsk-prio" label="Priority (High/Medium/Low)" placeholder="High" />
-          <Input id="tsk-loc" label="Field Location Sector" placeholder="North Field Sector A" />
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Task Title *</label>
+            <input 
+              type="text" 
+              value={taskForm.title} 
+              onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
+              placeholder="e.g. Fertilizer application"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Category</label>
+            <select 
+              value={taskForm.category} 
+              onChange={e => setTaskForm({ ...taskForm, category: e.target.value })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            >
+              <option value="Crops">Crops & Fields</option>
+              <option value="Livestock">Livestock & Dairy</option>
+              <option value="Equipment">Equipment & Fleet</option>
+              <option value="Admin">Admin & HR</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Assigned Worker</label>
+            <input 
+              type="text" 
+              value={taskForm.assignedTo} 
+              onChange={e => setTaskForm({ ...taskForm, assignedTo: e.target.value })}
+              placeholder="Timothy Kiprop"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Priority</label>
+            <select 
+              value={taskForm.priority} 
+              onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            >
+              <option value="High">High Priority</option>
+              <option value="Medium">Medium Priority</option>
+              <option value="Low">Low Priority</option>
+            </select>
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Due Date</label>
+            <input 
+              type="date" 
+              value={taskForm.dueDate} 
+              onChange={e => setTaskForm({ ...taskForm, dueDate: e.target.value })}
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px', display: 'block' }}>Field Location Sector</label>
+            <input 
+              type="text" 
+              value={taskForm.fieldSector} 
+              onChange={e => setTaskForm({ ...taskForm, fieldSector: e.target.value })}
+              placeholder="North Field Sector A"
+              style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-base)', color: 'var(--text-primary)', fontSize: '0.875rem' }}
+            />
+          </div>
         </div>
-      </ModalForm>
+      </ModalShell>
 
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
@@ -291,7 +514,7 @@ export default function TasksPage() {
         onConfirm={() => {
           if (selectedTask) {
             setSelectedTask(null);
-            alert(`Task ${selectedTask.id} deleted.`);
+            toast.success(`Task ${selectedTask.id} deleted.`);
           }
         }}
         title="Delete Task Record?"
